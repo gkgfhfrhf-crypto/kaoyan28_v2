@@ -56,7 +56,7 @@
     ".v152-paper-shell{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 28px);display:flex;flex-direction:column;border-radius:20px;background:#fff;border:1.5px solid #BAE6FD;box-shadow:0 24px 64px rgba(15,23,42,.28);overflow:hidden}",
     ".v152-paper-head{padding:14px 18px;border-bottom:1px solid #E2E8F0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,#F0F9FF,#EFF6FF)}",
     ".v152-paper-body{padding:16px 20px;overflow:auto;flex:1;line-height:1.75;font-size:13.5px;color:#1E293B}",
-    ".v152-sec-h{margin:16px 0 10px;padding:7px 12px;border-radius:10px;background:#F1F5F9;border-left:4px solid #0284C7;font-weight:800;font-size:13px;color:#0F172A}",
+    ".v152-q-stem{font-family:'STSong','Songti SC','Noto Serif CJK SC','Times New Roman',Georgia,serif;font-size:16.5px;line-height:2.3;color:#0F172A;word-break:break-word}html.dark .v152-q-stem{color:#F8FAFC}.v152-ans{font-family:'STSong','Songti SC','Noto Serif CJK SC','Times New Roman',Georgia,serif;font-size:15.5px;line-height:2.25;word-break:break-word}.v152-var{font-family:'Times New Roman','STIX Two Math','Cambria Math',Georgia,serif;font-style:italic;padding:0 0.3px}.v152-rm{font-family:'Times New Roman','STIX Two Math',Georgia,serif;font-style:normal}.v152-q-stem sup,.v152-ans sup{font-family:'Times New Roman',serif;font-size:0.74em;line-height:0;vertical-align:super;position:relative;top:-0.06em}.v152-q-stem sub,.v152-ans sub{font-family:'Times New Roman',serif;font-size:0.74em;line-height:0;vertical-align:sub;position:relative;bottom:-0.05em}.v152-frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:4px 3px;line-height:1.2;font-size:0.94em}.v152-num{padding:0 5px 2px;border-bottom:1.15px solid currentColor;text-align:center}.v152-den{padding:2px 5px 0;text-align:center}.v152-frac .v152-int-svg{width:0.62em;height:1.55em}.v152-frac .v152-op-lim{min-height:1.55em;font-size:0.68em}.v152-frac-sm{font-size:0.86em;line-height:1.06;margin:1px 1px}.v152-frac-sm .v152-num{padding:0 3px 1px;border-bottom-width:1px}.v152-frac-sm .v152-den{padding:1px 3px 0}.v152-pfrac{display:inline-flex;align-items:center;vertical-align:middle;margin:0 2px;padding:1px 5px;border-left:1.3px solid currentColor;border-right:1.3px solid currentColor;border-radius:7px / 48%}.v152-sqrt{display:inline-flex;align-items:stretch;vertical-align:middle;margin:0 2px;line-height:1.18}.v152-rad{font-family:'Times New Roman','Cambria Math',serif;font-size:1.2em;line-height:1;padding-right:1px}.v152-radicand{border-top:1.15px solid currentColor;padding:1px 4px 0 2px;font-size:0.96em}.v152-mat{display:inline-flex;align-items:center;vertical-align:middle;margin:5px 5px;padding:4px 9px;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;border-radius:9px / 48%;line-height:1.45}.v152-mat-grid{display:inline-grid;gap:3px 15px;text-align:center;font-family:'Times New Roman',serif;font-size:0.97em}.v152-op-wrap{display:inline-flex;align-items:center;vertical-align:middle;margin:3px 3px 3px 1px;line-height:1}.v152-int-svg{width:0.78em;height:2.05em;display:inline-block;flex-shrink:0;overflow:visible}.v152-iint-svg{width:1.25em}.v152-sum-sym{font-family:'Times New Roman',serif;font-size:1.65em;line-height:0.95;font-weight:400}.v152-op-lim{display:inline-flex;flex-direction:column;justify-content:space-between;font-family:'Times New Roman',serif;font-size:0.74em;line-height:1.1;margin-left:0;text-align:left;min-height:2.05em}.v152-op-hi{padding-bottom:2px}.v152-op-lo{margin-left:-0.2em;padding-top:2px}.v152-op-wrap:has(.v152-frac-sm) .v152-int-svg{height:2.55em;width:0.88em}.v152-op-wrap:has(.v152-frac-sm) .v152-op-lim{gap:4px}.v152-lim-wrap{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.08;margin:0 4px}.v152-lim-sub{font-family:'Times New Roman',serif;font-size:0.74em;margin-top:1px}.v152-opt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:12px;padding:4px 2px}.v152-opt-grid.v152-opt-4{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px}.v152-opt-item{display:flex;align-items:center;gap:7px;min-width:0;line-height:2.0}.v152-opt-lbl{font-family:'Times New Roman',serif;font-weight:700;font-size:16px;color:#0F172A;flex-shrink:0}html.dark .v152-opt-lbl{color:#93C5FD}.v152-opt-txt{min-width:0;word-break:break-word}.v152-fig-box{margin:12px auto 6px;padding:12px 10px 8px;border:1px solid #E2E8F0;border-radius:10px;background:#FAFCFF;color:#0F172A;text-align:center}html.dark .v152-fig-box{background:#0F172A;border-color:#334155;color:#E2E8F0}.v152-fig-cap{margin-top:6px;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans SC',sans-serif;font-size:12px;color:#475569;font-weight:600}html.dark .v152-fig-cap{color:#94A3B8}@media(max-width:600px){.v152-opt-grid{grid-template-columns:1fr;gap:10px}.v152-opt-grid.v152-opt-4{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}}.v152-sec-h{margin:16px 0 10px;padding:7px 12px;border-radius:10px;background:#F1F5F9;border-left:4px solid #0284C7;font-weight:800;font-size:13px;color:#0F172A}",
     ".v152-passage{padding:12px 14px;margin:8px 0 12px;border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;font-size:13px;line-height:1.75;color:#1E293B}",
     ".v152-qcard{padding:11px 14px;margin-bottom:10px;border-radius:12px;border:1px solid #E2E8F0;background:#fff}",
     ".v152-ansbox{margin-top:9px;padding:10px 12px;border-radius:10px;background:#ECFDF5;border:1px solid #A7F3D0;font-size:12.5px;line-height:1.7;color:#064E3B}",
@@ -659,7 +659,7 @@
     let bodyHtml = '<div style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:12px;color:#475569">' +
       '<b>配分结构：</b>' + esc(paper.blueprint) + '</div>';
 
-    const V158_SOL_PDF_MAP = {"1987": {"file": "real-exams/sol-1987.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "1988": {"file": "real-exams/sol-1988.pdf", "pages": 3, "note": "高清排版完整精解（已验算）"}, "1989": {"file": "real-exams/sol-1989.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1990": {"file": "real-exams/sol-1990.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1991": {"file": "real-exams/sol-1991.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1992": {"file": "real-exams/sol-1992.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1993": {"file": "real-exams/sol-1993.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "1994": {"file": "real-exams/sol-1994.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1995": {"file": "real-exams/sol-1995.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "1996": {"file": "real-exams/sol-1996.pdf", "pages": 13, "note": "官方完整解析（已去广告页）"}, "1997": {"file": "real-exams/sol-1997.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1998": {"file": "real-exams/sol-1998.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "1999": {"file": "real-exams/sol-1999.pdf", "pages": 13, "note": "官方完整解析（已去广告页）"}, "2000": {"file": "real-exams/sol-2000.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2001": {"file": "real-exams/sol-2001.pdf", "pages": 16, "note": "官方完整解析（已去广告页）"}, "2002": {"file": "real-exams/sol-2002.pdf", "pages": 14, "note": "官方完整解析（已去广告页）"}, "2003": {"file": "real-exams/sol-2003.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2004": {"file": "real-exams/sol-2004.pdf", "pages": 21, "note": "官方完整解析（已去广告页）"}, "2005": {"file": "real-exams/sol-2005.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "2006": {"file": "real-exams/sol-2006.pdf", "pages": 12, "note": "官方完整解析（已去广告页）"}, "2007": {"file": "real-exams/sol-2007.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "2008": {"file": "real-exams/sol-2008.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2009": {"file": "real-exams/sol-2009.pdf", "pages": 14, "note": "官方完整解析（已去广告页）"}, "2010": {"file": "real-exams/sol-2010.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2011": {"file": "real-exams/sol-2011.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2012": {"file": "real-exams/sol-2012.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2013": {"file": "real-exams/sol-2013.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2014": {"file": "real-exams/sol-2014.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2015": {"file": "real-exams/sol-2015.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2016": {"file": "real-exams/sol-2016.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "2017": {"file": "real-exams/sol-2017.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2018": {"file": "real-exams/sol-2018.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2019": {"file": "real-exams/sol-2019.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "2020": {"file": "real-exams/sol-2020.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2021": {"file": "real-exams/sol-2021.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2022": {"file": "real-exams/sol-2022.pdf", "pages": 7, "note": "官方完整解析（已去广告页）"}, "2023": {"file": "real-exams/sol-2023.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "2024": {"file": "real-exams/sol-2024.pdf", "pages": 1, "note": "官方答案速查（单页高清）"}, "2025": {"file": "real-exams/sol-2025.pdf", "pages": 6, "note": "高清排版完整精解（内置全22题）"}, "2026": {"file": "real-exams/sol-2026.pdf", "pages": 5, "note": "高清排版完整精解（内置全22题）"}};
+    const V158_SOL_PDF_MAP = {"1987": {"file": "real-exams/sol-1987.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "1988": {"file": "real-exams/sol-1988.pdf", "pages": 3, "note": "高清排版完整精解（已验算）"}, "1989": {"file": "real-exams/sol-1989.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1990": {"file": "real-exams/sol-1990.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1991": {"file": "real-exams/sol-1991.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1992": {"file": "real-exams/sol-1992.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "1993": {"file": "real-exams/sol-1993.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "1994": {"file": "real-exams/sol-1994.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1995": {"file": "real-exams/sol-1995.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "1996": {"file": "real-exams/sol-1996.pdf", "pages": 13, "note": "官方完整解析（已去广告页）"}, "1997": {"file": "real-exams/sol-1997.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "1998": {"file": "real-exams/sol-1998.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "1999": {"file": "real-exams/sol-1999.pdf", "pages": 13, "note": "官方完整解析（已去广告页）"}, "2000": {"file": "real-exams/sol-2000.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2001": {"file": "real-exams/sol-2001.pdf", "pages": 16, "note": "官方完整解析（已去广告页）"}, "2002": {"file": "real-exams/sol-2002.pdf", "pages": 14, "note": "官方完整解析（已去广告页）"}, "2003": {"file": "real-exams/sol-2003.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2004": {"file": "real-exams/sol-2004.pdf", "pages": 21, "note": "官方完整解析（已去广告页）"}, "2005": {"file": "real-exams/sol-2005.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "2006": {"file": "real-exams/sol-2006.pdf", "pages": 12, "note": "官方完整解析（已去广告页）"}, "2007": {"file": "real-exams/sol-2007.pdf", "pages": 18, "note": "官方完整解析（已去广告页）"}, "2008": {"file": "real-exams/sol-2008.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2009": {"file": "real-exams/sol-2009.pdf", "pages": 14, "note": "官方完整解析（已去广告页）"}, "2010": {"file": "real-exams/sol-2010.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2011": {"file": "real-exams/sol-2011.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2012": {"file": "real-exams/sol-2012.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2013": {"file": "real-exams/sol-2013.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2014": {"file": "real-exams/sol-2014.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2015": {"file": "real-exams/sol-2015.pdf", "pages": 15, "note": "官方完整解析（已去广告页）"}, "2016": {"file": "real-exams/sol-2016.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "2017": {"file": "real-exams/sol-2017.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2018": {"file": "real-exams/sol-2018.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2019": {"file": "real-exams/sol-2019.pdf", "pages": 9, "note": "官方完整解析（已去广告页）"}, "2020": {"file": "real-exams/sol-2020.pdf", "pages": 10, "note": "官方完整解析（已去广告页）"}, "2021": {"file": "real-exams/sol-2021.pdf", "pages": 11, "note": "官方完整解析（已去广告页）"}, "2022": {"file": "real-exams/sol-2022.pdf", "pages": 7, "note": "官方完整解析（已去广告页）"}, "2023": {"file": "real-exams/sol-2023.pdf", "pages": 4, "note": "高清排版完整精解（已验算）"}, "2024": {"file": "real-exams/sol-2024.pdf", "pages": 1, "note": "官方答案速查（单页高清）"}, "2025": {"file": "real-exams/sol-2025.pdf", "pages": 4, "note": "LaTeX高清排版完整精解"}, "2026": {"file": "real-exams/sol-2026.pdf", "pages": 3, "note": "LaTeX高清排版完整精解"}};
     const v158YearMatch = String(paper.title || "").match(/(19\d{2}|20\d{2})年/);
     const v158SolYear = (meta.sub === "math") ? (Number(paper.examYear) || (v158YearMatch ? Number(v158YearMatch[1]) : 0)) : 0;
     const v158SolInfo = (canShowAns && v158SolYear && V158_SOL_PDF_MAP[v158SolYear]) ? V158_SOL_PDF_MAP[v158SolYear] : null;
@@ -700,6 +700,270 @@
         '</div>';
     }
 
+    function formatExamMathHtml(raw) {
+      let s = String(raw || "");
+      // Protect embedded <div class="v152-fig-box">...</div> & <svg>...</svg> blocks from math regexes
+      const figHolders = [];
+      s = s.replace(/<div class="v152-fig-box">[\s\S]*?<\/div><\/div>/g, function (m) {
+        figHolders.push(m);
+        return "___V171_FIG_" + (figHolders.length - 1) + "___";
+      });
+      function findMatching(str, start, openCh, closeCh) {
+        let depth = 0;
+        for (let i = start; i < str.length; i++) {
+          if (str[i] === openCh) depth++;
+          else if (str[i] === closeCh) { depth--; if (depth === 0) return i; }
+        }
+        return -1;
+      }
+      function findClosingTag(str, startAfterOpen, tagName) {
+        const openRe = new RegExp("<" + tagName + "(?:\\s[^>]*)?>", "gi");
+        const closeRe = new RegExp("</" + tagName + ">", "gi");
+        let depth = 1, pos = startAfterOpen;
+        while (pos < str.length && depth > 0) {
+          openRe.lastIndex = pos; closeRe.lastIndex = pos;
+          const om = openRe.exec(str), cm = closeRe.exec(str);
+          if (!cm) return -1;
+          if (om && om.index < cm.index) { depth++; pos = om.index + om[0].length; }
+          else { depth--; if (depth === 0) return cm.index; pos = cm.index + cm[0].length; }
+        }
+        return -1;
+      }
+      function stripOuter(expr) {
+        expr = expr.trim();
+        if ((expr.startsWith("(") && findMatching(expr, 0, "(", ")") === expr.length - 1) ||
+            (expr.startsWith("[") && findMatching(expr, 0, "[", "]") === expr.length - 1)) {
+          return expr.slice(1, -1).trim();
+        }
+        return expr;
+      }
+      function convertMatrices(str) {
+        let out = "", i = 0;
+        while (i < str.length) {
+          if (str[i] === "[" && str[i + 1] === "[") {
+            const end = findMatching(str, i, "[", "]");
+            if (end !== -1) {
+              const inner = str.slice(i + 1, end).trim();
+              if (inner.startsWith("[") && inner.endsWith("]") && /\]\s*,\s*\[/.test(inner)) {
+                const rows = inner.slice(1, -1).split(/\]\s*,\s*\[/).map(r => r.split(",").map(c => c.trim()));
+                const cols = Math.max.apply(null, rows.map(r => r.length));
+                if (rows.length >= 2 && cols >= 2 && rows.every(r => r.length === cols)) {
+                  const cells = rows.map(r => r.map(c => "<span>" + c + "</span>").join("")).join("");
+                  out += '<span class="v152-mat"><span class="v152-mat-grid" style="grid-template-columns:repeat(' + cols + ',auto)">' + cells + "</span></span>";
+                  i = end + 1;
+                  continue;
+                }
+              }
+            }
+          }
+          out += str[i++];
+        }
+        return out;
+      }
+      function convertRadicals(str) {
+        let out = "", i = 0;
+        while (i < str.length) {
+          if (str[i] === "√" && str[i + 1] === "(") {
+            const end = findMatching(str, i + 1, "(", ")");
+            if (end !== -1) {
+              out += '<span class="v152-sqrt"><span class="v152-rad">√</span><span class="v152-radicand">' + convertRadicals(str.slice(i + 2, end)) + "</span></span>";
+              i = end + 1;
+              continue;
+            }
+          }
+          if (str[i] === "√" && i + 1 < str.length && /[0-9a-zA-Zπ]/.test(str[i + 1])) {
+            let j = i + 1;
+            while (j < str.length && /[0-9a-zA-Zπ]/.test(str[j])) j++;
+            out += '<span class="v152-sqrt"><span class="v152-rad">√</span><span class="v152-radicand">' + str.slice(i + 1, j) + "</span></span>";
+            i = j;
+            continue;
+          }
+          out += str[i++];
+        }
+        return out;
+      }
+      function convertBracketFractions(str) {
+        let changed = true, guard = 0;
+        while (changed && guard++ < 25) {
+          changed = false;
+          for (let i = 0; i < str.length; i++) {
+            if (str[i] === "[") {
+              const end1 = findMatching(str, i, "[", "]");
+              if (end1 === -1 || str[i + 1] === "[") continue;
+              const after = str.slice(end1 + 1);
+              const mSep = after.match(/^\s*\/\s*([\[\(])/);
+              if (mSep) {
+                const open2 = end1 + 1 + mSep[0].length - 1;
+                const end2 = findMatching(str, open2, mSep[1], mSep[1] === "[" ? "]" : ")");
+                if (end2 !== -1) {
+                  const num = stripOuter(str.slice(i + 1, end1)), den = stripOuter(str.slice(open2 + 1, end2));
+                  if (num.indexOf("v152-frac") === -1 && den.indexOf("v152-frac") === -1) {
+                    str = str.slice(0, i) + '<span class="v152-frac"><span class="v152-num">' + num + '</span><span class="v152-den">' + den + "</span></span>" + str.slice(end2 + 1);
+                    changed = true; break;
+                  }
+                }
+              }
+              const mTerm = after.match(/^\s*\/\s*([0-9]*[a-zA-Zπ](?:<sup>[^<]+<\/sup>|[²³⁴⁵⁶⁷⁸⁹])?|[0-9]+)(?![a-zA-Z0-9])/);
+              if (mTerm) {
+                const num = stripOuter(str.slice(i + 1, end1)), den = mTerm[1];
+                if (!/[\u4e00-\u9fff]{2,}/.test(num) && num.indexOf("v152-frac") === -1) {
+                  str = str.slice(0, i) + '<span class="v152-frac"><span class="v152-num">' + num + '</span><span class="v152-den">' + den + "</span></span>" + str.slice(end1 + 1 + mTerm[0].length);
+                  changed = true; break;
+                }
+              }
+              const inner = str.slice(i + 1, end1);
+              let dP = 0, dB = 0, inT = false, sIdx = -1, sCnt = 0;
+              for (let k = 0; k < inner.length; k++) {
+                const c = inner[k];
+                if (c === "<") inT = true; else if (c === ">") inT = false;
+                else if (!inT) {
+                  if (c === "(") dP++; else if (c === ")") dP--;
+                  else if (c === "[") dB++; else if (c === "]") dB--;
+                  else if (c === "/" && dP === 0 && dB === 0) { sIdx = k; sCnt++; }
+                }
+              }
+              if (sCnt === 1 && sIdx > 0 && sIdx < inner.length - 1) {
+                const left = stripOuter(inner.slice(0, sIdx)), right = stripOuter(inner.slice(sIdx + 1));
+                if (!/[\u4e00-\u9fff]{2,}/.test(left) && !/[\u4e00-\u9fff]{2,}/.test(right) && left.indexOf("v152-frac") === -1 && right.indexOf("v152-frac") === -1) {
+                  str = str.slice(0, i) + '<span class="v152-frac"><span class="v152-num">' + left + '</span><span class="v152-den">' + right + "</span></span>" + str.slice(end1 + 1);
+                  changed = true; break;
+                }
+              }
+            }
+          }
+        }
+        changed = true; guard = 0;
+        while (changed && guard++ < 25) {
+          changed = false;
+          for (let i = 0; i < str.length; i++) {
+            if (str[i] === "(") {
+              const end1 = findMatching(str, i, "(", ")");
+              if (end1 === -1) continue;
+              const after = str.slice(end1 + 1);
+              // Support both (A)/(B) AND (A)/[B] (for 844 Signal H(s)=(s-2)/[(s+1)(s+3)])
+              const mSep = after.match(/^\s*\/\s*([\(\[])/);
+              if (mSep) {
+                const open2 = end1 + 1 + mSep[0].length - 1;
+                const end2 = findMatching(str, open2, mSep[1], mSep[1] === "[" ? "]" : ")");
+                if (end2 !== -1) {
+                  const num = str.slice(i + 1, end1).trim(), den = str.slice(open2 + 1, end2).trim();
+                  if (!/[\u4e00-\u9fff]{2,}/.test(num) && !/[\u4e00-\u9fff]{2,}/.test(den) && num.indexOf("v152-frac") === -1 && den.indexOf("v152-frac") === -1) {
+                    str = str.slice(0, i) + '<span class="v152-frac"><span class="v152-num">' + num + '</span><span class="v152-den">' + den + "</span></span>" + str.slice(end2 + 1);
+                    changed = true; break;
+                  }
+                }
+              }
+            }
+          }
+        }
+        return str;
+      }
+      const INT_SVG_1 = '<svg class="v152-int-svg" viewBox="0 0 16 44" aria-hidden="true"><path d="M12.2 4.2 C10.4 2.8, 8.6 4.4, 8.2 9.2 L6.8 34.8 C6.4 39.6, 4.6 41.2, 2.8 39.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="12.5" cy="4.4" r="1.15" fill="currentColor"/><circle cx="2.5" cy="39.6" r="1.15" fill="currentColor"/></svg>';
+      const INT_SVG_2 = '<svg class="v152-int-svg v152-iint-svg" viewBox="0 0 26 44" aria-hidden="true"><path d="M12.2 4.2 C10.4 2.8, 8.6 4.4, 8.2 9.2 L6.8 34.8 C6.4 39.6, 4.6 41.2, 2.8 39.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="12.5" cy="4.4" r="1.15" fill="currentColor"/><circle cx="2.5" cy="39.6" r="1.15" fill="currentColor"/><path d="M22.2 4.2 C20.4 2.8, 18.6 4.4, 18.2 9.2 L16.8 34.8 C16.4 39.6, 14.6 41.2, 12.8 39.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="22.5" cy="4.4" r="1.15" fill="currentColor"/><circle cx="12.5" cy="39.6" r="1.15" fill="currentColor"/></svg>';
+      function opGlyph(ch) { return ch === "∫" ? INT_SVG_1 : ch === "∬" ? INT_SVG_2 : '<span class="v152-sum-sym">' + ch + "</span>"; }
+      function convertIntegrals(str) {
+        let out = "", i = 0;
+        while (i < str.length) {
+          const ch = str[i];
+          if ((ch === "∫" || ch === "∬" || ch === "∭" || ch === "∑") && str.slice(i + 1, i + 6).toLowerCase() === "<sub>") {
+            const subEnd = findClosingTag(str, i + 6, "sub");
+            if (subEnd !== -1) {
+              const subC = str.slice(i + 6, subEnd);
+              let nxt = subEnd + 6;
+              if (str.slice(nxt, nxt + 5).toLowerCase() === "<sup>") {
+                const supEnd = findClosingTag(str, nxt + 5, "sup");
+                if (supEnd !== -1) {
+                  out += '<span class="v152-op-wrap">' + opGlyph(ch) + '<span class="v152-op-lim"><span class="v152-op-hi">' + str.slice(nxt + 5, supEnd) + '</span><span class="v152-op-lo">' + subC + "</span></span></span>";
+                  i = supEnd + 6; continue;
+                }
+              }
+              out += '<span class="v152-op-wrap">' + opGlyph(ch) + '<span class="v152-op-lim"><span class="v152-op-hi">&nbsp;</span><span class="v152-op-lo">' + subC + "</span></span></span>";
+              i = nxt; continue;
+            }
+          }
+          out += str[i++];
+        }
+        return out;
+      }
+      function italicizeVars(str) {
+        const parts = str.split(/(<[^>]+>)/g);
+        for (let p = 0; p < parts.length; p++) {
+          const seg = parts[p];
+          if (seg.startsWith("<")) continue;
+          if (/[A-Za-z]{4,}\s+[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(seg)) continue;
+          parts[p] = seg.replace(/(?<![A-Za-z0-9选为项除\\\/_])(?:(d)([xyztursvwθφ])|([a-zABCFGHIJMOPQXYZ]))(?![A-Za-z0-9_])/g,
+            function (m, dP, dV, single) {
+              if (dP && dV) return '<span class="v152-rm">d</span><i class="v152-var">' + dV + "</i>";
+              if (single === "e") return '<span class="v152-rm">e</span>';
+              return '<i class="v152-var">' + single + "</i>";
+            });
+        }
+        return parts.join("");
+      }
+
+      s = s.replace(/(^|[^0-9.])1([xt])\b/g, "$1$2");
+      s = s.replace(/\)\s*<sup>1<\/sup>/g, ")");
+      s = s.replace(/([a-zA-Z])\s*·\s*([a-zA-Z](?![a-zA-Z]))/g, "$1$2");
+      s = s.replace(/([a-zA-Z\)\]])\s*·\s*([a-zA-Z\(])/g, "$1\u2009$2");
+      s = s.replace(/([\)a-zA-Z0-9\]])\s*\*\s*([\(a-zA-Z0-9\[])/g, "$1 ∗ $2");
+      const uFrac = { "½": ["1","2"], "⅓": ["1","3"], "⅔": ["2","3"], "¼": ["1","4"], "¾": ["3","4"] };
+      s = s.replace(/[½⅓⅔¼¾]/g, ch => '<span class="v152-frac"><span class="v152-num">' + uFrac[ch][0] + '</span><span class="v152-den">' + uFrac[ch][1] + "</span></span>");
+      s = convertMatrices(s);
+      s = convertRadicals(s);
+      s = convertBracketFractions(s);
+      s = convertIntegrals(s);
+      s = s.replace(/\blim<sub>([^<]+)<\/sub>/g, '<span class="v152-lim-wrap"><span class="v152-rm">lim</span><span class="v152-lim-sub">$1</span></span>');
+
+      const parts = s.split(/(<[^>]+>)/g);
+      const stack = [];
+      for (let p = 0; p < parts.length; p++) {
+        const seg = parts[p];
+        if (seg.startsWith("<")) {
+          if (/^<\/(span|sup|sub)\b/i.test(seg)) { if (stack.length) stack.pop(); }
+          else if (/^<(span|sup|sub)\b/i.test(seg) && !seg.endsWith("/>")) {
+            stack.push({ prot: /^<(sup|sub)\b/i.test(seg) || /v152-(?:lim-sub|frac|num|den)\b/.test(seg), lim: /v152-(?:op-hi|op-lo)\b/.test(seg) });
+          }
+          continue;
+        }
+        if (stack.some(x => x.prot)) continue;
+        const inLim = stack.some(x => x.lim);
+        parts[p] = seg.replace(/(?<![0-9A-Za-z\/])(∂[a-z]|d[a-z]|[0-9]*π|[0-9]+(?:\.[0-9]+)?|[a-zA-Z](?:[²³⁴])?)\s*\/\s*(∂[a-z]|d[a-z]|[0-9]*π|[0-9]+(?:\.[0-9]+)?|[a-zA-Z](?:[²³⁴])?)(?![0-9A-Za-z\/])/g,
+          function (m, a, b) {
+            if (/^[A-D]$/.test(a) && /^[A-D]$/.test(b)) return m;
+            if (/^\d{4}$/.test(a) || /^\d{4}$/.test(b)) return m;
+            const cls = inLim ? "v152-frac v152-frac-sm" : "v152-frac";
+            return '<span class="' + cls + '"><span class="v152-num">' + a + '</span><span class="v152-den">' + b + "</span></span>";
+          });
+      }
+      s = parts.join("");
+      s = s.replace(/\((<span class="v152-frac"><span class="v152-num">[\s\S]*?<\/span><span class="v152-den">[\s\S]*?<\/span><\/span>)\)/g, '<span class="v152-pfrac">$1</span>');
+
+      const optMatch = s.match(/<br\s*\/?>\s*((?:\(A\)|A\.)[\s\S]+)$/);
+      if (optMatch) {
+        const stem = s.slice(0, optMatch.index);
+        const tail = optMatch[1].replace(/<br\s*\/?>/g, "　");
+        const isParen = /^\(A\)/.test(tail);
+        const rx = isParen ? /\(([A-D])\)\s*([\s\S]*?)(?=(?:[\s　]+\([A-D]\))|$)/g : /\b([A-D])\.\s*([\s\S]*?)(?=(?:[\s　]+[A-D]\.)|$)/g;
+        const opts = [], lens = [];
+        let om;
+        while ((om = rx.exec(tail)) !== null) {
+          const body = om[2].trim();
+          lens.push(body.replace(/<[^>]+>/g, "").length);
+          opts.push('<div class="v152-opt-item"><span class="v152-opt-lbl">(' + om[1] + ')</span><span class="v152-opt-txt">' + italicizeVars(body) + "</span></div>");
+        }
+        if (opts.length === 4) {
+          const gridCls = (tail.indexOf("v152-mat") === -1 && Math.max.apply(null, lens) <= 12) ? "v152-opt-grid v152-opt-4" : "v152-opt-grid";
+          s = italicizeVars(stem) + '<div class="' + gridCls + '">' + opts.join("") + "</div>";
+        } else {
+          s = italicizeVars(s);
+        }
+      } else {
+        s = italicizeVars(s);
+      }
+      return s.replace(/___V171_FIG_(\d+)___/g, (_, idx) => figHolders[Number(idx)] || "");
+    }
+
+
     (paper.sections || []).forEach(sec => {
       bodyHtml += '<div class="v152-sec-h">' + esc(sec.heading) + '</div>';
       if (sec.passage) bodyHtml += '<div class="v152-passage">' + sec.passage + '</div>';
@@ -716,8 +980,8 @@
             '<div style="font-weight:800;color:#0F172A;font-size:13px">第 ' + esc(it.no) + ' 题 <span style="font-weight:600;color:#64748B;font-size:11.5px">（' + it.pts + ' 分）</span></div>' +
             (canShowAns ? '<button type="button" data-v152-add-mistake="' + mPayload + '" class="v152-pill" style="background:#FFF1F2;border-color:#FDA4AF;color:#BE123C">+ 记入错题本</button>' : '') +
           '</div>' +
-          '<div style="margin-top:5px">' + it.q + '</div>' +
-          (canShowAns ? '<div class="v152-ansbox">' + it.a + '</div>' : '') +
+          '<div style="margin-top:5px">' + formatExamMathHtml(it.q) + '</div>' +
+          (canShowAns ? '<div class="v152-ansbox">' + formatExamMathHtml(it.a) + '</div>' : '') +
         '</div>';
       });
     });
