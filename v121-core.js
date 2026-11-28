@@ -305,41 +305,55 @@
     "  transition: background 0.45s ease, color 0.3s ease;",
     "}",
     "#v122FsOverlay.hidden { display: none !important; }",
-    "#v122FsOverlay.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #0C2340 0%, #071324 52%, #040812 100%); }",
-    "#v122FsOverlay.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); }",
-    "#v122FsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); color: #18181B; }",
-    "#v122FsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); }",
-    "#v122FsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); }",
-    "[data-v126-hg=\"fs\"], .v173-fs-hg-wrap { display: inline-flex !important; align-items: center; justify-content: center; margin: 0 0 clamp(14px, 2.8vh, 26px) 0 !important; }",
-    "[data-v126-hg=\"fs\"] canvas, .v173-fs-hg-wrap canvas { max-height: 24vh; width: auto !important; }",
-    "#v173TimerFsOverlay { position: fixed; inset: 0; z-index: 10090; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; user-select: none; background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); color: #F8FAFC; transition: background 0.45s ease, color 0.3s ease; }",
+    "#v122FsOverlay.is-hg-blue { background: radial-gradient(ellipse 85% 60% at 50% 34%, #0B2545 0%, #061326 42%, #020712 100%); color: #B8E3FF; }",
+    "#v122FsOverlay.is-hg-amber { background: radial-gradient(ellipse 85% 60% at 50% 34%, #2B1A06 0%, #140C03 42%, #070402 100%); color: #FCE5A6; }",
+    "#v122FsOverlay.is-hg-blue #v122FsDigits { text-shadow: 0 0 34px rgba(56, 189, 248, 0.30); }",
+    "#v122FsOverlay.is-hg-amber #v122FsDigits { text-shadow: 0 0 34px rgba(245, 158, 11, 0.28); }",
+    "#v122FsOverlay.is-hg-blue .v177-fs-clock { color: #8FD2FF; text-shadow: 0 0 22px rgba(56, 189, 248, 0.24); }",
+    "#v122FsOverlay.is-hg-amber .v177-fs-clock { color: #F7D488; text-shadow: 0 0 22px rgba(245, 158, 11, 0.24); }",
+    "#v122FsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); color: #1E5F8A; }",
+    "#v122FsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); color: #1E5F8A; }",
+    "#v122FsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); color: #9A6315; }",
+    "#v122FsOverlay.is-paper #v122FsDigits, #v122FsOverlay.is-paper .v177-fs-clock { text-shadow: none; }",
+    "#v122FsOverlay.is-paper.is-hg-blue .v177-fs-clock { color: #2B74A3; }",
+    "#v122FsOverlay.is-paper.is-hg-amber .v177-fs-clock { color: #A66E1E; }",
+    "[data-v126-hg=\"fs\"], .v173-fs-hg-wrap { display: inline-flex !important; align-items: center; justify-content: center; margin: clamp(34px, 5.5vh, 56px) 0 clamp(16px, 3vh, 28px) 0 !important; }",
+    "[data-v126-hg=\"fs\"] canvas, .v173-fs-hg-wrap canvas { height: clamp(150px, 30vh, 250px) !important; width: auto !important; }",
+    "#v173TimerFsOverlay { position: fixed; inset: 0; z-index: 10090; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; user-select: none; background: radial-gradient(ellipse 85% 60% at 50% 34%, #2B1A06 0%, #140C03 42%, #070402 100%); color: #FCE5A6; transition: background 0.45s ease, color 0.3s ease; }",
     "#v173TimerFsOverlay.hidden { display: none !important; }",
-    "#v173TimerFsOverlay.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #0C2340 0%, #071324 52%, #040812 100%); }",
-    "#v173TimerFsOverlay.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); }",
-    "#v173TimerFsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); color: #18181B; }",
-    "#v173TimerFsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); }",
-    "#v173TimerFsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); }",
+    "#v173TimerFsOverlay.is-hg-blue { background: radial-gradient(ellipse 85% 60% at 50% 34%, #0B2545 0%, #061326 42%, #020712 100%); color: #B8E3FF; }",
+    "#v173TimerFsOverlay.is-hg-amber { background: radial-gradient(ellipse 85% 60% at 50% 34%, #2B1A06 0%, #140C03 42%, #070402 100%); color: #FCE5A6; }",
+    "#v173TimerFsOverlay.is-hg-blue #v173TimerFsDigits { text-shadow: 0 0 34px rgba(56, 189, 248, 0.30); }",
+    "#v173TimerFsOverlay.is-hg-amber #v173TimerFsDigits { text-shadow: 0 0 34px rgba(245, 158, 11, 0.28); }",
+    "#v173TimerFsOverlay.is-hg-blue .v177-fs-clock { color: #8FD2FF; text-shadow: 0 0 22px rgba(56, 189, 248, 0.24); }",
+    "#v173TimerFsOverlay.is-hg-amber .v177-fs-clock { color: #F7D488; text-shadow: 0 0 22px rgba(245, 158, 11, 0.24); }",
+    "#v173TimerFsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); color: #9A6315; }",
+    "#v173TimerFsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); color: #1E5F8A; }",
+    "#v173TimerFsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); color: #9A6315; }",
+    "#v173TimerFsOverlay.is-paper #v173TimerFsDigits, #v173TimerFsOverlay.is-paper .v177-fs-clock { text-shadow: none; }",
+    "#v173TimerFsOverlay.is-paper.is-hg-blue .v177-fs-clock { color: #2B74A3; }",
+    "#v173TimerFsOverlay.is-paper.is-hg-amber .v177-fs-clock { color: #A66E1E; }",
     ".v187-fs-particles { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; display: block; }",
     "#v122FsOverlay > *:not(.v187-fs-particles):not(.v177-fs-clock):not(.v122-fs-bar), #v173TimerFsOverlay > *:not(.v187-fs-particles):not(.v177-fs-clock):not(.v122-fs-bar) { position: relative; z-index: 1; }",
     ".v177-fs-clock, .v122-fs-bar { z-index: 2; }",
-    "#v173TimerFsDigits { font-family: 'Outfit', 'Helvetica Neue', 'Segoe UI Light', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums; font-weight: 100; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; text-align: center; font-size: clamp(3rem, 13.5vw, 11.4rem); }",
-    "#v173TimerFsDigits .v122-sep { opacity: 0.22; margin: 0 0.1em; font-weight: 100; position: relative; top: -0.06em; }",
+    "#v173TimerFsDigits { font-family: 'Segoe UI Light', 'Outfit', 'Helvetica Neue', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums; font-weight: 200; line-height: 1; letter-spacing: 0.03em; white-space: nowrap; text-align: center; font-size: clamp(3rem, 12.8vw, 10.6rem); }",
+    "#v173TimerFsDigits .v122-sep { opacity: 0.28; margin: 0 0.08em; font-weight: 100; position: relative; top: -0.05em; }",
     "#v173TimerFsMeta { margin-top: 14px; font-size: 13px; font-weight: 600; opacity: 0.62; letter-spacing: 0.04em; text-align: center; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
     "#v173TimerFsOverlay.is-paper .v122-fs-bar { background: rgba(15,23,42,0.06); border-color: rgba(15,23,42,0.14); }",
     "#v122FsDigits {",
-    "  font-family: 'Outfit', 'Helvetica Neue', 'Segoe UI Light', 'PingFang SC', sans-serif;",
-    "  font-variant-numeric: tabular-nums; font-weight: 100; line-height: 1; letter-spacing: 0.02em;",
-    "  white-space: nowrap; text-align: center; font-size: clamp(3rem, 13.5vw, 11.4rem);",
+    "  font-family: 'Segoe UI Light', 'Outfit', 'Helvetica Neue', 'PingFang SC', sans-serif;",
+    "  font-variant-numeric: tabular-nums; font-weight: 200; line-height: 1; letter-spacing: 0.03em;",
+    "  white-space: nowrap; text-align: center; font-size: clamp(3rem, 12.8vw, 10.6rem);",
     "}",
-    "#v122FsDigits .v122-sep { opacity: 0.22; margin: 0 0.1em; font-weight: 100; position: relative; top: -0.06em; }",
+    "#v122FsDigits .v122-sep { opacity: 0.28; margin: 0 0.08em; font-weight: 100; position: relative; top: -0.05em; }",
     ".v177-fs-clock {",
-    "  position: fixed; top: max(22px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);",
-    "  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center;",
-    "  font-family: 'Outfit', 'Helvetica Neue', 'Segoe UI Light', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums;",
+    "  position: fixed; top: max(26px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);",
+    "  display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: center; gap: 16px; pointer-events: none; text-align: center; white-space: nowrap;",
+    "  font-family: 'Segoe UI Light', 'Outfit', 'Helvetica Neue', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums;",
     "}",
-    ".v177-fs-clock-date { font-size: clamp(0.88rem, 1.4vw, 1.05rem); font-weight: 200; letter-spacing: 0.14em; opacity: 0.56; line-height: 1.2; }",
-    ".v177-fs-clock-time { font-size: clamp(1.35rem, 2.4vw, 1.85rem); font-weight: 100; letter-spacing: 0.08em; opacity: 0.86; line-height: 1.15; }",
-    "@media (max-height: 540px) { .v177-fs-clock { top: 12px; gap: 1px; } .v177-fs-clock-date { font-size: 0.78rem; } .v177-fs-clock-time { font-size: 1.15rem; } }",
+    ".v177-fs-clock-date { font-size: clamp(1.05rem, 1.8vw, 1.38rem); font-weight: 300; letter-spacing: 0.14em; opacity: 0.78; line-height: 1.2; }",
+    ".v177-fs-clock-time { font-size: clamp(2.1rem, 3.8vw, 3.1rem); font-weight: 200; letter-spacing: 0.08em; opacity: 0.94; line-height: 1.05; }",
+    "@media (max-height: 540px) { .v177-fs-clock { top: 12px; gap: 10px; } .v177-fs-clock-date { font-size: 0.92rem; } .v177-fs-clock-time { font-size: 1.55rem; } }",
     ".v122-fs-bar {",
     "  position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);",
     "  display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px;",
@@ -953,20 +967,23 @@
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var want = W < 640 ? 68 : 115;
+      var want = W < 640 ? 150 : 280;
       while (pts.length < want) {
         var ang = Math.random() * Math.PI * 2;
-        var spd = 0.08 + Math.random() * 0.28;
+        var spd = 0.04 + Math.random() * 0.20;
+        var softDust = Math.random() > 0.78;
         pts.push({
           x: Math.random() * W,
           y: Math.random() * H,
           vx: Math.cos(ang) * spd,
-          vy: (Math.sin(ang) * 0.65 - 0.12) * spd,
-          r: 0.6 + Math.random() * 1.55,
+          vy: Math.sin(ang) * spd,
+          r: softDust ? (1.3 + Math.random() * 1.1) : (0.4 + Math.random() * 0.95),
           ph: Math.random() * Math.PI * 2,
-          twk: 1.0 + Math.random() * 2.2,
-          sway: 0.35 + Math.random() * 0.95,
-          tone: Math.random()
+          fadeSpd: 0.28 + Math.random() * 0.85,
+          sway: 0.22 + Math.random() * 0.65,
+          swayAmp: 0.05 + Math.random() * 0.14,
+          tone: Math.random(),
+          soft: softDust
         });
       }
       if (pts.length > want) pts.length = want;
@@ -984,43 +1001,84 @@
 
         ctx.clearRect(0, 0, W, H);
 
-        // Soft ambient stardust halo behind the hourglass
+        // Grand cosmic nebula layers (vast deep-space atmosphere)
+        if (!isPaper) {
+          // Layer 1: Upper-left vast cosmic cloud
+          var g1 = ctx.createRadialGradient(W * 0.22, H * 0.20, 0, W * 0.22, H * 0.20, Math.max(W, H) * 0.62);
+          g1.addColorStop(0, isAmber ? "rgba(180, 83, 9, 0.16)" : "rgba(30, 64, 175, 0.20)");
+          g1.addColorStop(0.5, isAmber ? "rgba(120, 53, 15, 0.06)" : "rgba(14, 116, 144, 0.07)");
+          g1.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = g1;
+          ctx.fillRect(0, 0, W, H);
+
+          // Layer 2: Lower-right distant nebula sweep
+          var g2 = ctx.createRadialGradient(W * 0.80, H * 0.78, 0, W * 0.80, H * 0.78, Math.max(W, H) * 0.65);
+          g2.addColorStop(0, isAmber ? "rgba(217, 119, 6, 0.13)" : "rgba(2, 132, 199, 0.16)");
+          g2.addColorStop(0.55, isAmber ? "rgba(92, 40, 10, 0.05)" : "rgba(30, 58, 138, 0.06)");
+          g2.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g2;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // Layer 3: Central cosmic core glow behind the hourglass
         var cx = W * 0.5, cy = H * 0.38;
-        var rad = Math.min(W, H) * 0.52;
+        var rad = Math.min(W, H) * 0.60;
         var halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-        halo.addColorStop(0, pal.glow1 + (isPaper ? "0.14)" : "0.20)"));
-        halo.addColorStop(0.5, pal.glow2 + (isPaper ? "0.06)" : "0.09)"));
+        halo.addColorStop(0, pal.glow1 + (isPaper ? "0.14)" : "0.22)"));
+        halo.addColorStop(0.48, pal.glow2 + (isPaper ? "0.05)" : "0.10)"));
         halo.addColorStop(1, "rgba(0,0,0,0)");
         ctx.globalAlpha = 1;
         ctx.fillStyle = halo;
         ctx.fillRect(0, 0, W, H);
 
+        // Weightless drifting cosmic dust (no sparkles, ethereal fade in & out)
         for (var i = 0; i < pts.length; i++) {
           var p = pts[i];
-          p.x += (p.vx + Math.sin(t * p.sway + p.ph) * 0.09) * 1.8;
-          p.y += (p.vy + Math.cos(t * p.sway * 0.8 + p.ph) * 0.08) * 1.8;
-          if (p.x < -8) p.x = W + 8;
-          if (p.x > W + 8) p.x = -8;
-          if (p.y < -8) p.y = H + 8;
-          if (p.y > H + 8) p.y = -8;
+          p.x += (p.vx + Math.sin(t * p.sway + p.ph) * p.swayAmp) * 1.45;
+          p.y += (p.vy + Math.cos(t * p.sway * 0.75 + p.ph) * p.swayAmp) * 1.45;
+          if (p.x < -10) p.x = W + 10;
+          if (p.x > W + 10) p.x = -10;
+          if (p.y < -10) p.y = H + 10;
+          if (p.y > H + 10) p.y = -10;
 
-          var twk = 0.5 + 0.5 * Math.sin(t * p.twk + p.ph);
-          ctx.globalAlpha = isPaper ? (0.16 + 0.36 * twk) : (0.18 + 0.58 * twk);
+          // Deep-breathing fade: smoothly vanishes and reappears like floating dust
+          var wave = 0.5 + 0.5 * Math.sin(t * p.fadeSpd + p.ph);
+          var fade = Math.pow(wave, 1.85);
+          if (fade < 0.02) continue;
+
+          var col;
           if (isAmber) {
             if (isPaper) {
-              ctx.fillStyle = p.tone < 0.35 ? "rgb(217,119,6)" : (p.tone < 0.72 ? "rgb(245,158,11)" : "rgb(180,83,9)");
+              col = p.tone < 0.35 ? "rgb(180,83,9)" : (p.tone < 0.72 ? "rgb(217,119,6)" : "rgb(146,64,14)");
             } else {
-              ctx.fillStyle = p.tone < 0.35 ? "rgb(254,243,199)" : (p.tone < 0.72 ? "rgb(251,191,36)" : "rgb(217,119,6)");
+              col = p.tone < 0.32 ? "rgb(254,243,199)" : (p.tone < 0.68 ? "rgb(245,185,72)" : "rgb(217,119,6)");
             }
           } else {
             if (isPaper) {
-              ctx.fillStyle = p.tone < 0.35 ? "rgb(2,132,199)" : (p.tone < 0.72 ? "rgb(14,165,233)" : "rgb(37,99,235)");
+              col = p.tone < 0.35 ? "rgb(3,105,161)" : (p.tone < 0.72 ? "rgb(14,165,233)" : "rgb(30,64,175)");
             } else {
-              ctx.fillStyle = p.tone < 0.35 ? "rgb(186,230,253)" : (p.tone < 0.72 ? "rgb(56,189,248)" : "rgb(37,99,235)");
+              col = p.tone < 0.32 ? "rgb(224,242,254)" : (p.tone < 0.68 ? "rgb(96,165,250)" : "rgb(56,189,248)");
             }
           }
-          var pd = p.r * 2;
-          ctx.fillRect(p.x - p.r, p.y - p.r, pd, pd);
+
+          if (p.soft) {
+            // Soft out-of-focus dust mote
+            var gr = p.r * 2.4;
+            var dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
+            var aSoft = (isPaper ? 0.24 : 0.42) * fade;
+            dg.addColorStop(0, pal.waist1 + aSoft.toFixed(3) + ")");
+            dg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = dg;
+            ctx.beginPath(); ctx.arc(p.x, p.y, gr, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.globalAlpha = (isPaper ? 0.38 : 0.68) * fade;
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
     });
