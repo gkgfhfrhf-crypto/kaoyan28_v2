@@ -463,9 +463,7 @@
       if (hgEl && window.__v121SetHourglassState && hgEl.__v138Engine) window.__v121SetHourglassState(hgEl, hgEl.__v138Engine.prog, hgEl.__v138Engine.flowing, nxt);
     });
     if (fsClose) fsClose.addEventListener("click", function (e) { e.stopPropagation(); closeFs(); });
-    ov.addEventListener("click", function (e) {
-      if (e.target === ov || e.target === fsDigits) closeFs();
-    });
+    /* v180: 禁止点击全屏空白/数字误退出，仅支持点“退出”按钮或 Esc */
 
     tick(true);
     setInterval(tick, 1000);
@@ -1271,9 +1269,7 @@
         if (btn) btn.click();
         setTimeout(syncFs, 60);
       });
-      fsOv.addEventListener("click", function (e) {
-        if (e.target === fsOv) closeFs();
-      });
+      /* v180: 禁止点击全屏空白误退出，仅支持点“退出”按钮或 Esc */
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && fsOv && !fsOv.classList.contains("hidden")) closeFs();
       });
