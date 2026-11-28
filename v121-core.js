@@ -1335,3 +1335,159 @@
     setTimeout(start, 60);
   }
 })();
+
+
+/* ===== v178 全屏体验增强：自动防息屏(Wake Lock) + 4秒无操作底栏渐隐 + 快捷键(Space/C/T) ===== */
+(function () {
+  if (window.__v178FsUxLoaded) return;
+  window.__v178FsUxLoaded = true;
+
+  var st = document.createElement("style");
+  st.id = "v178FsUxCss";
+  st.textContent = [
+    ".v122-fs-bar { transition: opacity 0.35s ease, transform 0.35s ease; }",
+    ".v122-fs-bar.v178-bar-idle { opacity: 0.06; transform: translateX(-50%) translateY(6px); }",
+    ".v122-fs-bar.v178-bar-idle:hover { opacity: 1; transform: translateX(-50%) translateY(0); }"
+  ].join("\n");
+  document.head.appendChild(st);
+
+  var wakeSentinel = null;
+  var idleTimer = null;
+  var barHovering = false;
+
+  function getActiveFsOverlay() {
+    var t = document.getElementById("v173TimerFsOverlay");
+    if (t && !t.classList.contains("hidden")) return t;
+    var h = document.getElementById("v122FsOverlay");
+    if (h && !h.classList.contains("hidden")) return h;
+    return null;
+  }
+
+  function acquireWakeLock() {
+    if (!("wakeLock" in navigator) || !navigator.wakeLock || wakeSentinel) return;
+    navigator.wakeLock.request("screen").then(function (sentinel) {
+      wakeSentinel = sentinel;
+      sentinel.addEventListener("release", function () { wakeSentinel = null; });
+    }).catch(function () {});
+  }
+
+  function releaseWakeLock() {
+    if (!wakeSentinel) return;
+    var s = wakeSentinel;
+    wakeSentinel = null;
+    try { s.release().catch(function () {}); } catch (e) {}
+  }
+
+  function setButtonTitles() {
+    var map = {
+      v122FsMode: "切换显示模式 (空格)",
+      v122FsHgColor: "切换蓝/金沙漏 (C)",
+      v122FsTheme: "切换极简黑/护眼白 (T)",
+      v122FsClose: "退出全屏 (Esc)",
+      v173TimerFsToggle: "暂停/继续计时 (空格)",
+      v173TimerFsHgColor: "切换蓝/金沙漏 (C)",
+      v173TimerFsTheme: "切换极简黑/护眼白 (T)",
+      v173TimerFsClose: "退出全屏 (Esc)"
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && !el.title) el.title = map[id];
+    });
+  }
+
+  function wakeBar() {
+    var ov = getActiveFsOverlay();
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    if (!ov) return;
+    var bar = ov.querySelector(".v122-fs-bar");
+    if (!bar) return;
+    bar.classList.remove("v178-bar-idle");
+    if (barHovering) return;
+    idleTimer = setTimeout(function () {
+      if (!barHovering && getActiveFsOverlay() === ov) {
+        bar.classList.add("v178-bar-idle");
+      }
+    }, 4000);
+  }
+
+  function syncFsLifecycle() {
+    var ov = getActiveFsOverlay();
+    if (ov) {
+      setButtonTitles();
+      acquireWakeLock();
+      wakeBar();
+    } else {
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+      releaseWakeLock();
+    }
+  }
+
+  var boundOverlays = new WeakSet();
+  function bindOverlay(ov) {
+    if (!ov || boundOverlays.has(ov)) return;
+    boundOverlays.add(ov);
+    var mo = new MutationObserver(syncFsLifecycle);
+    mo.observe(ov, { attributes: true, attributeFilter: ["class"] });
+    var bar = ov.querySelector(".v122-fs-bar");
+    if (bar) {
+      bar.addEventListener("mouseenter", function () { barHovering = true; wakeBar(); });
+      bar.addEventListener("mouseleave", function () { barHovering = false; wakeBar(); });
+    }
+    ["mousemove", "pointerdown", "touchstart"].forEach(function (ev) {
+      ov.addEventListener(ev, wakeBar, { passive: true });
+    });
+    syncFsLifecycle();
+  }
+
+  function scanOverlays() {
+    bindOverlay(document.getElementById("v122FsOverlay"));
+    bindOverlay(document.getElementById("v173TimerFsOverlay"));
+  }
+
+  var bodyMo = new MutationObserver(scanOverlays);
+  if (document.body) {
+    bodyMo.observe(document.body, { childList: true });
+    scanOverlays();
+  } else {
+    document.addEventListener("DOMContentLoaded", function () {
+      bodyMo.observe(document.body, { childList: true });
+      scanOverlays();
+    });
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && getActiveFsOverlay()) {
+      acquireWakeLock();
+      wakeBar();
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var ov = getActiveFsOverlay();
+    if (!ov) return;
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    var isTimer = ov.id === "v173TimerFsOverlay";
+    var k = (e.key || "").toLowerCase();
+    if (e.code === "Space" || k === " ") {
+      e.preventDefault();
+      var b1 = document.getElementById(isTimer ? "v173TimerFsToggle" : "v122FsMode");
+      if (b1) b1.click();
+      wakeBar();
+    } else if (k === "c") {
+      e.preventDefault();
+      var b2 = document.getElementById(isTimer ? "v173TimerFsHgColor" : "v122FsHgColor");
+      if (b2) b2.click();
+      wakeBar();
+    } else if (k === "t") {
+      e.preventDefault();
+      var b3 = document.getElementById(isTimer ? "v173TimerFsTheme" : "v122FsTheme");
+      if (b3) b3.click();
+      wakeBar();
+    } else if (e.key !== "Escape") {
+      wakeBar();
+    }
+  });
+})();

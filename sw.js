@@ -1,11 +1,10 @@
-/* 28考研打卡 · 极速分层离线 Service Worker (v176：安装0阻塞秒激活 + 静态大库永久缓存 + 容错写入) */
-const APP_CACHE = "kaoyan28-app-v177";
-const STATIC_CACHE = "kaoyan28-static-v1";
+/* 28考研打卡 · 极速分层离线 Service Worker (v178：零阻塞秒刷 + 版本化资源0ms永久命中 + 大题库独立缓存) */
+const APP_CACHE = "kaoyan28-app-v178";
+const STATIC_CACHE = "kaoyan28-static-v2";
 
-// Heavy libraries & datasets (>200KB): cached lazily on first use into permanent STATIC_CACHE (never re-downloaded on app updates!)
-const STATIC_RE = /\/(?:signal-pages|pdf\.worker\.min|pdf\.min|math|vocab-data|lucide\.min|chart\.umd)\.js$|\.(?:png|jpg|jpeg|svg|webp|woff2?|pdf)$/i;
+// 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载
+const STATIC_RE = /\/(?:exam-vault|schedule-data|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|vocab-data|lucide\.min|chart\.umd)\.js$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
 
-// Install activates IMMEDIATELY (<50ms) without downloading 10MB of heavy libraries!
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -32,33 +31,74 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const isNav = req.mode === "navigate";
   const isStatic = STATIC_RE.test(url.pathname);
+  const isVersioned = url.searchParams.has("v");
   const targetCacheName = isStatic ? STATIC_CACHE : APP_CACHE;
 
   event.respondWith(
     caches.open(targetCacheName).then(async (cache) => {
-      const hit = (await cache.match(req, { ignoreSearch: true })) ||
-                  (req.mode === "navigate" ? await cache.match("./index.html") : null);
-
-      if (hit) {
-        // Heavy static files: pure Cache-First (0ms, zero background network traffic)
-        // App files: serve 0ms from cache, revalidate quietly in background for next open
-        if (!isStatic) {
+      // 1. 页面导航 (index.html)：0ms 缓存秒开 + 后台单次静默更新（不影响刷新速度）
+      if (isNav) {
+        const navHit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html"));
+        if (navHit) {
           event.waitUntil(
-            fetch(req).then((res) => {
-              if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) cache.put(req, res.clone()).catch(() => {});
+            fetch(req, { cache: "no-cache" }).then((res) => {
+              if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
+                cache.put("./index.html", res.clone()).catch(() => {});
+              }
             }).catch(() => {})
           );
+          return navHit;
         }
+        try {
+          const net = await fetch(req);
+          if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
+            cache.put("./index.html", net.clone()).catch(() => {});
+          }
+          return net;
+        } catch (e) {
+          return (await cache.match("./index.html")) || Response.error();
+        }
+      }
+
+      // 2. 静态大库 & 带 ?v= 版本号的资源：精确命中即 0ms 返回，彻底消除刷新时的并发后台重下风暴
+      if (isStatic || isVersioned) {
+        const exactHit = await cache.match(req);
+        if (exactHit) return exactHit;
+        try {
+          const net = await fetch(req);
+          if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
+            cache.put(req, net.clone()).catch(() => {});
+          }
+          return net;
+        } catch (e) {
+          const fallbackHit = await cache.match(req, { ignoreSearch: true });
+          return fallbackHit || Response.error();
+        }
+      }
+
+      // 3. 其他同源小文件（manifest.json 等）：缓存优先，后台轻刷新
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) {
+        event.waitUntil(
+          fetch(req).then((res) => {
+            if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+          }).catch(() => {})
+        );
         return hit;
       }
 
       try {
         const net = await fetch(req);
-        if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) cache.put(req, net.clone()).catch(() => {});
+        if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
+          cache.put(req, net.clone()).catch(() => {});
+        }
         return net;
       } catch (e) {
-        return (req.mode === "navigate" ? await cache.match("./index.html") : null) || Response.error();
+        return Response.error();
       }
     })
   );
