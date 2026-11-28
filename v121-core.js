@@ -320,6 +320,14 @@
     "  white-space: nowrap; text-align: center; font-size: clamp(3rem, 13.5vw, 11.4rem);",
     "}",
     "#v122FsDigits .v122-sep { opacity: 0.22; margin: 0 0.1em; font-weight: 100; position: relative; top: -0.06em; }",
+    ".v177-fs-clock {",
+    "  position: fixed; top: max(22px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);",
+    "  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center;",
+    "  font-family: 'Outfit', 'Helvetica Neue', 'Segoe UI Light', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums;",
+    "}",
+    ".v177-fs-clock-date { font-size: clamp(0.88rem, 1.4vw, 1.05rem); font-weight: 200; letter-spacing: 0.14em; opacity: 0.56; line-height: 1.2; }",
+    ".v177-fs-clock-time { font-size: clamp(1.35rem, 2.4vw, 1.85rem); font-weight: 100; letter-spacing: 0.08em; opacity: 0.86; line-height: 1.15; }",
+    "@media (max-height: 540px) { .v177-fs-clock { top: 12px; gap: 1px; } .v177-fs-clock-date { font-size: 0.78rem; } .v177-fs-clock-time { font-size: 1.15rem; } }",
     ".v122-fs-bar {",
     "  position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);",
     "  display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px;",
@@ -373,6 +381,7 @@
     ov.id = "v122FsOverlay";
     ov.className = "hidden" + (pref.fsTheme === "paper" ? " is-paper" : "");
     ov.innerHTML =
+      '<div class="v177-fs-clock" aria-live="off"><div class="v177-fs-clock-date" id="v177FsDate"></div><div class="v177-fs-clock-time" id="v177FsTime"></div></div>' +
       '<div id="v122FsDigits">000:00:00:00</div>' +
       '<div class="v122-fs-bar">' +
         '<button type="button" id="v122FsMode" class="v122-fs-btn">' + MODE_LABELS[pref.mode] + '</button>' +
@@ -390,9 +399,24 @@
     var fsTheme = document.getElementById("v122FsTheme");
     var fsClose = document.getElementById("v122FsClose");
 
+    var fsDateEl = document.getElementById("v177FsDate");
+    var fsTimeEl = document.getElementById("v177FsTime");
+    var lastClockKey = "";
+    function syncFsClock(forceClock) {
+      if (!fsDateEl || !fsTimeEl || ov.classList.contains("hidden")) return;
+      var now = new Date();
+      var dStr = now.getFullYear() + "." + pad2(now.getMonth() + 1) + "." + pad2(now.getDate());
+      var tStr = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+      var key = dStr + "|" + tStr;
+      if (!forceClock && key === lastClockKey) return;
+      lastClockKey = key;
+      fsDateEl.textContent = dStr;
+      fsTimeEl.textContent = tStr;
+    }
     var lastTickHtml = "";
     function tick(force) {
       if (!force && document.hidden) return;
+      syncFsClock(force);
       var html = formatPureDigitsHtml(pref.mode);
       if (!force && html === lastTickHtml) return;
       lastTickHtml = html;
@@ -1209,6 +1233,7 @@
       fsOv.id = "v173TimerFsOverlay";
       fsOv.className = "hidden" + (fsPaper ? " is-paper" : "");
       fsOv.innerHTML =
+        '<div class="v177-fs-clock" aria-live="off"><div class="v177-fs-clock-date" id="v177TimerFsDate"></div><div class="v177-fs-clock-time" id="v177TimerFsTime"></div></div>' +
         '<div id="v173TimerFsHgMount" class="v173-fs-hg-wrap"></div>' +
         '<div id="v173TimerFsDigits">00<span class="v122-sep">:</span>00</div>' +
         '<div class="v122-fs-bar">' +
@@ -1258,6 +1283,15 @@
     function syncFs() {
       if (!fsOv || fsOv.classList.contains("hidden")) return;
       var t = (typeof appState !== "undefined" && appState && appState.timer) ? appState.timer : null;
+      var tDateEl = document.getElementById("v177TimerFsDate");
+      var tTimeEl = document.getElementById("v177TimerFsTime");
+      if (tDateEl && tTimeEl) {
+        var nowT = new Date();
+        var dS = nowT.getFullYear() + "." + String(nowT.getMonth() + 1).padStart(2, "0") + "." + String(nowT.getDate()).padStart(2, "0");
+        var tS = String(nowT.getHours()).padStart(2, "0") + ":" + String(nowT.getMinutes()).padStart(2, "0");
+        if (tDateEl.textContent !== dS) tDateEl.textContent = dS;
+        if (tTimeEl.textContent !== tS) tTimeEl.textContent = tS;
+      }
       var dig = document.getElementById("v173TimerFsDigits");
       var meta = document.getElementById("v173TimerFsMeta");
       var tog = document.getElementById("v173TimerFsToggle");
