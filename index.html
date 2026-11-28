@@ -19725,43 +19725,66 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       if (!("serviceWorker" in navigator)) return;
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.register("./sw.js").then((reg) => {
-        const showUpdate = (worker) => {
-          const banner = document.getElementById("swUpdateBanner");
-          if (!banner) return;
-          banner.classList.remove("hidden");
-          const reloadBtn = document.getElementById("btnSwReload");
-          if (reloadBtn) {
-            reloadBtn.onclick = () => {
-              if (worker) worker.postMessage({ type: "SKIP_WAITING" });
-              window.location.reload();
-            };
-          }
-          const dismissBtn = document.getElementById("btnSwDismiss");
-          if (dismissBtn) dismissBtn.onclick = () => banner.classList.add("hidden");
-        };
         let refreshing = false;
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (!hadController || refreshing) return;
+        let pendingAutoReload = false;
+        const isBusyStudying = () => {
+          try {
+            if (typeof appState !== "undefined" && appState && appState.timer && appState.timer.running) return true;
+            const ae = document.activeElement;
+            if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+          } catch (_) {}
+          return false;
+        };
+        const safeAutoReload = (worker) => {
+          if (refreshing) return;
+          try {
+            const lastAt = Number(sessionStorage.getItem("kaoyan28_v179_reloaded_at") || 0);
+            if (Date.now() - lastAt < 15000) return;
+          } catch (_) {}
+          if (isBusyStudying()) {
+            pendingAutoReload = true;
+            if (worker) try { worker.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+            return;
+          }
           refreshing = true;
+          try { sessionStorage.setItem("kaoyan28_v179_reloaded_at", String(Date.now())); } catch (_) {}
+          if (worker) try { worker.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
           window.location.reload();
+        };
+        const flushPendingReload = () => {
+          if (pendingAutoReload && !isBusyStudying()) {
+            pendingAutoReload = false;
+            safeAutoReload(null);
+          }
+        };
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadController) return;
+          safeAutoReload(null);
         });
-        if (reg.waiting) showUpdate(reg.waiting);
+        navigator.serviceWorker.addEventListener("message", (ev) => {
+          if (ev.data && ev.data.type === "APP_UPDATED") safeAutoReload(null);
+        });
+        if (reg.waiting) safeAutoReload(reg.waiting);
         reg.addEventListener("updatefound", () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener("statechange", () => {
             if (nw.state === "installed" && navigator.serviceWorker.controller) {
-              showUpdate(nw);
+              safeAutoReload(nw);
             }
           });
         });
         let lastSwCheck = Date.now();
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible" && Date.now() - lastSwCheck > 1800000) {
-            lastSwCheck = Date.now();
-            try { reg.update(); } catch (_) {}
+          if (document.visibilityState === "visible") {
+            flushPendingReload();
+            if (Date.now() - lastSwCheck > 1800000) {
+              lastSwCheck = Date.now();
+              try { reg.update(); } catch (_) {}
+            }
           }
         });
+        document.addEventListener("focusout", () => { setTimeout(flushPendingReload, 400); });
       }).catch(() => {});
     }
 

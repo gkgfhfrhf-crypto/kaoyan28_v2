@@ -1,5 +1,5 @@
-/* 28考研打卡 · 极速分层离线 Service Worker (v178：零阻塞秒刷 + 版本化资源0ms永久命中 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v178";
+/* 28考研打卡 · 极速分层离线 Service Worker (v179：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
+const APP_CACHE = "kaoyan28-app-v179";
 const STATIC_CACHE = "kaoyan28-static-v2";
 
 // 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载
@@ -25,6 +25,13 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+async function notifyAppUpdated() {
+  try {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of cs) c.postMessage({ type: "APP_UPDATED" });
+  } catch (_) {}
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -38,14 +45,19 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.open(targetCacheName).then(async (cache) => {
-      // 1. 页面导航 (index.html)：0ms 缓存秒开 + 后台单次静默更新（不影响刷新速度）
+      // 1. 页面导航 (index.html)：0ms 缓存秒开 + 后台静默比对更新并通知页面自动刷新
       if (isNav) {
         const navHit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html"));
         if (navHit) {
           event.waitUntil(
-            fetch(req, { cache: "no-cache" }).then((res) => {
+            fetch(req, { cache: "no-cache" }).then(async (res) => {
               if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
-                cache.put("./index.html", res.clone()).catch(() => {});
+                const oldTag = navHit.headers.get("etag") || navHit.headers.get("last-modified") || navHit.headers.get("content-length") || "";
+                const newTag = res.headers.get("etag") || res.headers.get("last-modified") || res.headers.get("content-length") || "";
+                await cache.put("./index.html", res.clone()).catch(() => {});
+                if (oldTag && newTag && oldTag !== newTag) {
+                  await notifyAppUpdated();
+                }
               }
             }).catch(() => {})
           );
