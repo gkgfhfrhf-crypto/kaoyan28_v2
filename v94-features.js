@@ -99,8 +99,7 @@
     { id: "e1", ic: "📝", nm: "首套真题", k: "exams", g: 1 }, { id: "e10", ic: "📝", nm: "十套真题", k: "exams", g: 10 },
     { id: "e30", ic: "📚", nm: "三十套", k: "exams", g: 30 }, { id: "e60", ic: "🏅", nm: "六十套", k: "exams", g: 60 },
     { id: "pass", ic: "🎯", nm: "首次达标", k: "pass", g: 1 },
-    { id: "m10", ic: "📕", nm: "错题10道", k: "mistakes", g: 10 }, { id: "m50", ic: "📕", nm: "错题50道", k: "mistakes", g: 50 }, { id: "m100", ic: "📖", nm: "错题100道", k: "mistakes", g: 100 },
-    { id: "r7", ic: "📓", nm: "复盘7天", k: "reviews", g: 7 }, { id: "r30", ic: "📓", nm: "复盘30天", k: "reviews", g: 30 }
+    { id: "m10", ic: "📕", nm: "错题10道", k: "mistakes", g: 10 }, { id: "m50", ic: "📕", nm: "错题50道", k: "mistakes", g: 50 }, { id: "m100", ic: "📖", nm: "错题100道", k: "mistakes", g: 100 }
   ];
   var DESC = { streak: "连续打卡", days: "累计打卡天数", full: "任务全部完成的天数", exams: "已录分真题", pass: "任一科上线", mistakes: "错题本数量", reviews: "写过复盘的天数" };
   var badgeOpen = false;
