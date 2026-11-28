@@ -305,6 +305,15 @@
     "}",
     "#v122FsOverlay.hidden { display: none !important; }",
     "#v122FsOverlay.is-paper { background: #F6F3EB; color: #18181B; }",
+    "[data-v126-hg=\"fs\"], .v173-fs-hg-wrap { display: inline-flex !important; align-items: center; justify-content: center; margin: 0 0 clamp(14px, 2.8vh, 26px) 0 !important; }",
+    "[data-v126-hg=\"fs\"] canvas, .v173-fs-hg-wrap canvas { max-height: 24vh; width: auto !important; }",
+    "#v173TimerFsOverlay { position: fixed; inset: 0; z-index: 10090; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; user-select: none; background: #090B10; color: #F8FAFC; }",
+    "#v173TimerFsOverlay.hidden { display: none !important; }",
+    "#v173TimerFsOverlay.is-paper { background: #F6F3EB; color: #18181B; }",
+    "#v173TimerFsDigits { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'DIN Alternate', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1, 'zero' 1; font-weight: 800; line-height: 1.05; white-space: nowrap; text-align: center; font-size: clamp(2.4rem, 12vw, 10.5rem); }",
+    "#v173TimerFsDigits .v122-sep { opacity: 0.3; margin: 0 0.08em; font-weight: 500; }",
+    "#v173TimerFsMeta { margin-top: 14px; font-size: 13px; font-weight: 600; opacity: 0.62; letter-spacing: 0.04em; text-align: center; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+    "#v173TimerFsOverlay.is-paper .v122-fs-bar { background: rgba(15,23,42,0.06); border-color: rgba(15,23,42,0.14); }",
     "#v122FsDigits {",
     "  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'DIN Alternate', Menlo, Consolas, monospace;",
     "  font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1, 'zero' 1;",
@@ -920,7 +929,7 @@
   function mountAllHourglasses() {
     mountTopbarParticles();
     refs.top = attachBefore(document.getElementById("v122TopDigits"), 46, 56, "med", "top", true);
-    refs.fs = attachBefore(document.getElementById("v122FsDigits"), 96, 120, "hero", "fs", true);
+    refs.fs = attachBefore(document.getElementById("v122FsDigits"), 128, 160, "hero", "fs", false);
     refs.exam = attachBefore(document.getElementById("timerClockDisplay"), 54, 66, "med", "exam", true);
     refs.v71 = attachBefore(document.getElementById("v71ExamClock"), 46, 56, "med", "v71", true);
     refs.v70 = attachBefore(document.getElementById("v70MockClock"), 36, 44, "med", "v70", true);
@@ -1129,7 +1138,7 @@
       var rem = Math.max(0, Math.min(tot, Number(t.remainingSec)));
       var prog = 1 - (rem / tot);
       var run = Boolean(t.running) && rem > 0;
-      var th = (run || prog > 0.01) ? "amber" : "blue";
+      var th = "amber";
       if (refs.exam) setHourglassState(refs.exam, prog, run, th);
       if (refs.v71) setHourglassState(refs.v71, prog, run, th);
     }
@@ -1168,6 +1177,98 @@
 
   window.__v121CreateHourglass = createHourglass;
   window.__v121SetHourglassState = setHourglassState;
+
+  /* ==================== v173: Unified Fullscreen Timer Overlay (Focus & Exam, Original 128x160 Hourglass) ==================== */
+  (function () {
+    var fsOv = null, fsHg = null, fsTimerId = null, fsMode = "focus", fsTitle = "", fsPaper = false;
+    try { fsPaper = localStorage.getItem("kaoyan28_v122_fs_paper") === "1"; } catch (e) {}
+
+    function fmtClockHtml(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      var p = function (n) { return String(n).padStart(2, "0"); };
+      if (h > 0) return p(h) + '<span class="v122-sep">:</span>' + p(m) + '<span class="v122-sep">:</span>' + p(s);
+      return p(m) + '<span class="v122-sep">:</span>' + p(s);
+    }
+
+    function ensureOverlay() {
+      if (fsOv && fsOv.isConnected) return fsOv;
+      fsOv = document.createElement("div");
+      fsOv.id = "v173TimerFsOverlay";
+      fsOv.className = "hidden" + (fsPaper ? " is-paper" : "");
+      fsOv.innerHTML =
+        '<div id="v173TimerFsHgMount" class="v173-fs-hg-wrap"></div>' +
+        '<div id="v173TimerFsDigits">00<span class="v122-sep">:</span>00</div>' +
+        '<div class="v122-fs-bar">' +
+          '<button type="button" id="v173TimerFsToggle" class="v122-fs-btn">暂停</button>' +
+          '<button type="button" id="v173TimerFsTheme" class="v122-fs-btn">' + (fsPaper ? "极简黑" : "护眼白") + '</button>' +
+          '<button type="button" id="v173TimerFsClose" class="v122-fs-btn">退出</button>' +
+        '</div>';
+      document.body.appendChild(fsOv);
+
+      var mount = document.getElementById("v173TimerFsHgMount");
+      if (mount && typeof createHourglass === "function") {
+        fsHg = createHourglass(128, 160, "hero");
+        mount.appendChild(fsHg);
+      }
+
+      document.getElementById("v173TimerFsClose").addEventListener("click", function (e) { e.stopPropagation(); closeFs(); });
+      document.getElementById("v173TimerFsTheme").addEventListener("click", function (e) {
+        e.stopPropagation();
+        fsPaper = !fsPaper;
+        fsOv.classList.toggle("is-paper", fsPaper);
+        this.textContent = fsPaper ? "极简黑" : "护眼白";
+        try { localStorage.setItem("kaoyan28_v122_fs_paper", fsPaper ? "1" : "0"); } catch (err) {}
+      });
+      document.getElementById("v173TimerFsToggle").addEventListener("click", function (e) {
+        e.stopPropagation();
+        var btn = document.getElementById("v167BtnPauseResume") || document.getElementById("btnTimerToggle") || document.getElementById("v71TimerToggle");
+        if (btn) btn.click();
+        setTimeout(syncFs, 60);
+      });
+      fsOv.addEventListener("click", function (e) {
+        if (e.target === fsOv) closeFs();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && fsOv && !fsOv.classList.contains("hidden")) closeFs();
+      });
+      return fsOv;
+    }
+
+    function syncFs() {
+      if (!fsOv || fsOv.classList.contains("hidden")) return;
+      var t = (typeof appState !== "undefined" && appState && appState.timer) ? appState.timer : null;
+      var dig = document.getElementById("v173TimerFsDigits");
+      var meta = document.getElementById("v173TimerFsMeta");
+      var tog = document.getElementById("v173TimerFsToggle");
+      var tot = t ? Math.max(1, Number(t.totalSec) || 10800) : 10800;
+      var rem = t ? Math.max(0, Math.min(tot, Number(t.remainingSec))) : 0;
+      var prog = Math.max(0, Math.min(1, 1 - (rem / tot)));
+      var running = Boolean(t && t.running && rem > 0);
+      if (dig) dig.innerHTML = fmtClockHtml(rem);
+      if (tog) tog.textContent = running ? "暂停" : "继续";
+      if (fsHg) setHourglassState(fsHg, prog, running, "amber");
+    }
+
+    function closeFs() {
+      if (fsOv) fsOv.classList.add("hidden");
+      if (fsTimerId) { clearInterval(fsTimerId); fsTimerId = null; }
+      try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){}); } catch (e) {}
+    }
+
+    window.__v173OpenTimerFullscreen = function (opts) {
+      opts = opts || {};
+      fsMode = opts.mode || "focus";
+      fsTitle = opts.title || "";
+      var ov = ensureOverlay();
+      ov.classList.remove("hidden");
+      syncFs();
+      if (fsTimerId) clearInterval(fsTimerId);
+      fsTimerId = setInterval(function () { if (!document.hidden) syncFs(); }, 500);
+      try { if (ov.requestFullscreen) ov.requestFullscreen().catch(function(){}); } catch (e) {}
+    };
+  })();
+
 
   function start() {
     tickHourglasses();

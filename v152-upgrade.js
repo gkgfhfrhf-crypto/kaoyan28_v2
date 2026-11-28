@@ -998,6 +998,7 @@
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
           '<span id="v152ViewerHg" class="v152-hourglass" style="' + (timerRunning ? '' : 'opacity:.85') + '"><span class="' + (timerRunning ? 'v152-hg-spin' : '') + '">⏳</span><span id="v152ViewerClock">' + esc(currentTimerText()) + '</span></span>' +
+          '<button type="button" id="v152ViewerFsBtn" class="v152-pill open">⛶ 全屏计时</button>' +
           '<button type="button" id="v152PrintPaper" class="v152-pill open">🖨 打印/存PDF</button>' +
           (!canShowAns ? '<button type="button" id="v152RelockPaper" class="v152-pill locked">🔒 重新密封</button>' : '') +
           '<button type="button" id="v152CloseViewer" class="v152-pill ans-locked">✕ 关闭</button>' +
@@ -1007,6 +1008,8 @@
 
     modal.classList.add("open");
     document.getElementById("v152CloseViewer").onclick = closePaperViewer;
+    const fsBtn = document.getElementById("v152ViewerFsBtn");
+    if (fsBtn) fsBtn.onclick = () => { if (typeof window.__v173OpenTimerFullscreen === "function") window.__v173OpenTimerFullscreen({ mode: "exam", title: paper.title }); };
     document.getElementById("v152PrintPaper").onclick = () => {
       const w = window.open("", "_blank");
       if (!w) { toast("请允许弹出窗口以打印"); return; }

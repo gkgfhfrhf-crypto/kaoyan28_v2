@@ -1,5 +1,5 @@
-/* 28考研打卡 · 极速分层离线 Service Worker (v172：安装0阻塞秒激活 + 静态大库永久缓存 + 容错写入) */
-const APP_CACHE = "kaoyan28-app-v172";
+/* 28考研打卡 · 极速分层离线 Service Worker (v175：安装0阻塞秒激活 + 静态大库永久缓存 + 容错写入) */
+const APP_CACHE = "kaoyan28-app-v175";
 const STATIC_CACHE = "kaoyan28-static-v1";
 
 // Heavy libraries & datasets (>200KB): cached lazily on first use into permanent STATIC_CACHE (never re-downloaded on app updates!)
