@@ -85,44 +85,74 @@
   function injectCustomVocabIntoPool() {
     try {
       var list = lsGet(K.CUSTOM_VOCAB, []);
-      if (!list.length || !Array.isArray(window.V95_VOCAB)) return;
+      var pool = Array.isArray(window.V95_VOCAB_DATA) ? window.V95_VOCAB_DATA : null;
+      if (!list.length || !pool) return;
       var seen = {};
-      window.V95_VOCAB.forEach(function (v) { seen[String(v.w || "").toLowerCase()] = true; });
+      pool.forEach(function (v) {
+        var w = Array.isArray(v) ? v[0] : (v && v.w);
+        if (w) seen[String(w).toLowerCase()] = true;
+      });
       list.forEach(function (item) {
-        var lw = String(item.w || "").toLowerCase();
+        var lw = String((item && item.w) || "").toLowerCase();
         if (lw && !seen[lw]) {
           seen[lw] = true;
-          window.V95_VOCAB.unshift({ w: item.w, p: item.p || "", m: item.m || "精读长难句生词", t: "长难句生词", g: 1 });
+          pool.unshift([item.w, item.p || "", item.m || "精读长难句生词", "长难句生词", 6]);
         }
       });
     } catch (e) {}
   }
+  window.addEventListener("v147-vocab-ready", function () {
+    injectCustomVocabIntoPool();
+    var inp = $("#globalSearchInput");
+    if (inp && inp.value && inp.value.trim()) renderV115GlobalHits(inp.value);
+  });
 
   // ==================== 2. Global Search Multi-Source Extension ====================
   var fnBooksCache = [];
   function refreshFreeNoteCache() {
     try {
-      var req = indexedDB.open("kaoyan28_freenote_v97", 1);
+      var req = indexedDB.open("kaoyan28_freenote_db_v97", 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains("notebooks")) db.createObjectStore("notebooks", { keyPath: "id" });
+      };
       req.onsuccess = function () {
+        var db = req.result;
         try {
-          var db = req.result;
-          if (!db.objectStoreNames.contains("books")) return;
-          var tx = db.transaction("books", "readonly");
-          var r = tx.objectStore("books").getAll();
-          r.onsuccess = function () { fnBooksCache = r.result || []; };
-        } catch (e) {}
+          if (!db.objectStoreNames.contains("notebooks")) { db.close(); return; }
+          var tx = db.transaction("notebooks", "readonly");
+          var r = tx.objectStore("notebooks").getAll();
+          r.onsuccess = function () { fnBooksCache = r.result || []; db.close(); };
+          r.onerror = function () { db.close(); };
+        } catch (e) { try { db.close(); } catch (e2) {} }
       };
     } catch (e) {}
   }
 
   var gsCat = "all";
+  var _v115GsRendering = false;
+  function ensureGlobalSearchObserver() {
+    var box = $("#globalSearchResults");
+    if (!box || box.__v115GsObserved || typeof MutationObserver === "undefined") return;
+    box.__v115GsObserved = true;
+    var mo = new MutationObserver(function () {
+      if (_v115GsRendering) return;
+      var inp = $("#globalSearchInput");
+      if (!inp || !inp.value || !inp.value.trim()) return;
+      if (!$("#v115GsBlock", box)) renderV115GlobalHits(inp.value);
+    });
+    mo.observe(box, { childList: true });
+  }
   function renderV115GlobalHits(rawQ) {
     var box = $("#globalSearchResults");
     if (!box) return;
-    var old = $("#v115GsBlock", box);
-    if (old) old.remove();
-    var q = String(rawQ || "").trim().toLowerCase();
-    if (!q) return;
+    ensureGlobalSearchObserver();
+    _v115GsRendering = true;
+    try {
+      var old = $("#v115GsBlock", box);
+      if (old) old.remove();
+      var q = String(rawQ || "").trim().toLowerCase();
+      if (!q) return;
 
     var hits = [];
     // A. Free Notes
@@ -138,22 +168,29 @@
       if (matched) hits.push({ cat: "note", tag: "📝 自由笔记", title: bk.name, sub: sn || ("共 " + (bk.pages || []).length + " 页"), go: "freenote" });
     });
 
-    // B. 844/Math-2 Formulas (V95_KB)
-    var forms = (window.V95_KB && window.V95_KB.formulas) || [];
+    // B. 844/Math-2 Formulas (V95_KNOWLEDGE_DATA)
+    var kbData = window.V95_KNOWLEDGE_DATA || window.V95_KB || null;
+    var forms = (kbData && kbData.formulas) || [];
     forms.forEach(function (f) {
       if ((f.title + " " + f.chapter + " " + f.formula + " " + (f.tip || "")).toLowerCase().indexOf(q) >= 0) {
         hits.push({ cat: "formula", tag: "📐 公式库", title: f.title, sub: f.chapter + " · " + String(f.formula || "").slice(0, 60), go: "v95:formulas" });
       }
     });
 
-    // C. 5500 Vocab (V95_VOCAB)
-    var voc = window.V95_VOCAB || [];
+    // C. 5500 Vocab (V95_VOCAB_DATA)
+    var voc = Array.isArray(window.V95_VOCAB_DATA) ? window.V95_VOCAB_DATA : (window.V95_VOCAB || []);
+    if (!voc.length && typeof window.__loadVocabData === "function") {
+      window.__loadVocabData();
+    }
     var vc = 0;
     for (var i = 0; i < voc.length && vc < 10; i++) {
       var v = voc[i];
-      if ((String(v.w || "") + " " + String(v.m || "")).toLowerCase().indexOf(q) >= 0) {
+      var vw = Array.isArray(v) ? String(v[0] || "") : String((v && v.w) || "");
+      var vp = Array.isArray(v) ? String(v[1] || "") : String((v && v.p) || "");
+      var vm = Array.isArray(v) ? String(v[2] || "") : String((v && v.m) || "");
+      if ((vw + " " + vm).toLowerCase().indexOf(q) >= 0) {
         vc++;
-        hits.push({ cat: "vocab", tag: "📚 5500词库", title: v.w + (v.p ? " " + v.p : ""), sub: v.m || "", go: "v95:vocab" });
+        hits.push({ cat: "vocab", tag: "📚 5500词库", title: vw + (vp ? " /" + vp + "/" : ""), sub: vm, go: "v95:vocab" });
       }
     }
 
@@ -193,6 +230,9 @@
     h += '</div>';
     wrap.innerHTML = h;
     box.insertBefore(wrap, box.firstChild);
+    } finally {
+      _v115GsRendering = false;
+    }
   }
 
   // ==================== 3. Error Reason Analytics (in #view-review) ====================
@@ -1007,6 +1047,7 @@
     injectV115Style();
     injectCustomVocabIntoPool();
     refreshFreeNoteCache();
+    ensureGlobalSearchObserver();
     saveDailySnapshot(false);
     mountSnapshotMenuBtn();
     ensureErrorReasonUI();

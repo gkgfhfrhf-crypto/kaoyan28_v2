@@ -9653,14 +9653,25 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     }
     function v69Save(st) { v68LSSet(V69_CET_KEY, st); }
     const V69_LS_KEYS = ["kaoyan28_words_v62", "kaoyan28_school_v64", "kaoyan28_pomo_v64", "kaoyan28_goalref_v64", "kaoyan28_memo_star_v64", "kaoyan28_view_v65", "kaoyan28_autdone_v67", "kaoyan28_onboard_v68", "kaoyan28_retest_v68", "kaoyan28_cet4_v69", "kaoyan28_english_v79", "kaoyan28_method_star_v63", "kaoyan28_qa_v63", "kaoyan28_sleep_v63", "kaoyan28_exam_weights_v63", "kaoyan28_ai_review_v62", "kaoyan28_locks_v70", "kaoyan28_snapshots_v53", "kaoyan28_badges_v94", "kaoyan28_mood_v94", "kaoyan28_split_v94", "kaoyan28_fl_v1"];
+    const V69_LS_EXCLUDE = new Set(["kaoyan28_tracker_v1", "kaoyan28_sync_cfg_v1", "kaoyan28_gdrive_v54", "kaoyan28_onedrive_v55", "kaoyan28_od_pkce_v55", "kaoyan28_ai_api_cfg_v37", "kaoyan28_v115_snaps", "kaoyan28_v115_pre_rollback", "kaoyan28_v179_reloaded_at"]);
     function v69LSBundle() {
       const o = {};
-      V69_LS_KEYS.forEach(k => { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} });
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf("kaoyan28") !== 0 || V69_LS_EXCLUDE.has(k)) continue;
+          const v = localStorage.getItem(k);
+          if (v != null) o[k] = v;
+        }
+      } catch (e) {
+        V69_LS_KEYS.forEach(k => { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (er) {} });
+      }
       return o;
     }
     function v69LSRestore(bundle, onlyMissing) {
       if (!bundle || typeof bundle !== "object") return;
-      V69_LS_KEYS.forEach(k => {
+      Object.keys(bundle).forEach(k => {
+        if (!k || k.indexOf("kaoyan28") !== 0 || V69_LS_EXCLUDE.has(k)) return;
         if (typeof bundle[k] !== "string") return;
         try { if (onlyMissing && localStorage.getItem(k) != null) return; localStorage.setItem(k, bundle[k]); } catch (e) {}
       });
@@ -13942,15 +13953,135 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       try { v55RenderState(); } catch (e) {}
     }
 
+    function v181BlobToDataUrl(blob) {
+      return new Promise(resolve => {
+        if (!blob || typeof FileReader === "undefined") { resolve(""); return; }
+        try {
+          const fr = new FileReader();
+          fr.onload = () => resolve(typeof fr.result === "string" ? fr.result : "");
+          fr.onerror = () => resolve("");
+          fr.readAsDataURL(blob);
+        } catch (e) { resolve(""); }
+      });
+    }
+    function v181DataUrlToBlob(dataUrl) {
+      try {
+        const parts = String(dataUrl || "").split(",");
+        if (parts.length < 2) return null;
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const bin = atob(parts[1]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+      } catch (e) { return null; }
+    }
+    function v181ReadExtraIdb(dbName, storeName) {
+      return new Promise(resolve => {
+        if (!window.indexedDB) { resolve([]); return; }
+        try {
+          const req = indexedDB.open(dbName, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: "id" });
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            try {
+              if (!db.objectStoreNames.contains(storeName)) { db.close(); resolve([]); return; }
+              const r = db.transaction(storeName, "readonly").objectStore(storeName).getAll();
+              r.onsuccess = () => { const res = r.result || []; db.close(); resolve(res); };
+              r.onerror = () => { db.close(); resolve([]); };
+            } catch (e) { try { db.close(); } catch (_) {} resolve([]); }
+          };
+          req.onerror = () => resolve([]);
+        } catch (e) { resolve([]); }
+      });
+    }
+    function v181WriteExtraIdb(dbName, storeName, records) {
+      if (!Array.isArray(records) || !records.length || !window.indexedDB) return Promise.resolve(0);
+      return new Promise(resolve => {
+        try {
+          const req = indexedDB.open(dbName, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: "id" });
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            try {
+              if (!db.objectStoreNames.contains(storeName)) { db.close(); resolve(0); return; }
+              const tx = db.transaction(storeName, "readwrite");
+              const st = tx.objectStore(storeName);
+              let n = 0;
+              records.forEach(rec => { if (rec && rec.id) { st.put(rec); n++; } });
+              tx.oncomplete = () => { db.close(); resolve(n); };
+              tx.onerror = () => { db.close(); resolve(0); };
+            } catch (e) { try { db.close(); } catch (_) {} resolve(0); }
+          };
+          req.onerror = () => resolve(0);
+        } catch (e) { resolve(0); }
+      });
+    }
+    async function v181DumpAllExtraIdb() {
+      const [media149, freenote97, photosRaw] = await Promise.all([
+        v181ReadExtraIdb("kaoyan28_media_v149", "images"),
+        v181ReadExtraIdb("kaoyan28_freenote_db_v97", "notebooks"),
+        v181ReadExtraIdb("kaoyan28_photos_v94", "photos")
+      ]);
+      const photos94 = await Promise.all((photosRaw || []).map(async p => {
+        if (!p) return null;
+        if (p.blob instanceof Blob) {
+          const dataUrl = await v181BlobToDataUrl(p.blob);
+          const cp = Object.assign({}, p, { _blobDataUrl: dataUrl });
+          delete cp.blob;
+          return cp;
+        }
+        return p;
+      }));
+      return {
+        kaoyan28_media_v149: media149,
+        kaoyan28_freenote_db_v97: freenote97,
+        kaoyan28_photos_v94: photos94.filter(Boolean)
+      };
+    }
+    async function v181RestoreAllExtraIdb(extraIdb) {
+      if (!extraIdb || typeof extraIdb !== "object") return 0;
+      let total = 0;
+      if (Array.isArray(extraIdb.kaoyan28_media_v149) && extraIdb.kaoyan28_media_v149.length) {
+        total += await v181WriteExtraIdb("kaoyan28_media_v149", "images", extraIdb.kaoyan28_media_v149);
+      }
+      if (Array.isArray(extraIdb.kaoyan28_freenote_db_v97) && extraIdb.kaoyan28_freenote_db_v97.length) {
+        total += await v181WriteExtraIdb("kaoyan28_freenote_db_v97", "notebooks", extraIdb.kaoyan28_freenote_db_v97);
+      }
+      if (Array.isArray(extraIdb.kaoyan28_photos_v94) && extraIdb.kaoyan28_photos_v94.length) {
+        const restoredPhotos = extraIdb.kaoyan28_photos_v94.map(p => {
+          if (!p) return null;
+          if (p._blobDataUrl) {
+            const blob = v181DataUrlToBlob(p._blobDataUrl);
+            const cp = Object.assign({}, p);
+            delete cp._blobDataUrl;
+            if (blob) cp.blob = blob;
+            return cp;
+          }
+          return p;
+        }).filter(Boolean);
+        total += await v181WriteExtraIdb("kaoyan28_photos_v94", "photos", restoredPhotos);
+      }
+      return total;
+    }
+
     async function executeBackupExport(includeFiles = true) {
       const stEl = document.getElementById("exportStatusMsg");
       if (stEl) {
-        stEl.textContent = includeFiles ? "正在打包打卡数据与全部答题卡/PDF文件，请稍候..." : "正在生成轻量 JSON 备份...";
+        stEl.textContent = includeFiles ? "正在打包打卡数据、答题卡/PDF、自由笔记与错题照片，请稍候..." : "正在生成轻量 JSON 备份...";
         stEl.classList.remove("hidden");
       }
       let idbFiles = [];
+      let extraIdb = undefined;
       if (includeFiles) {
         idbFiles = await getAllIndexedDBFiles();
+        extraIdb = await v181DumpAllExtraIdb();
       }
       const payload = {
         app: "kaoyan28_tracker",
@@ -13967,8 +14098,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           examDayPrep: appState.examDayPrep,
           customTasks: appState.customTasks,
           planMoves: appState.planMoves,
-        dismissedConflicts: appState.dismissedConflicts || {},
+          dismissedConflicts: appState.dismissedConflicts || {},
           skippedTasks: appState.skippedTasks || {},
+          shiftLogs: Array.isArray(appState.shiftLogs) ? appState.shiftLogs : [],
           restDays: appState.restDays || {},
           makeupPool: appState.makeupPool || [],
           signupChecks: appState.signupChecks || {},
@@ -13976,7 +14108,8 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           examChecklist: typeof examChecklistState !== "undefined" ? examChecklistState : {},
           ls: v69LSBundle()
         },
-        idbFiles: includeFiles ? idbFiles : undefined
+        idbFiles: includeFiles ? idbFiles : undefined,
+        extraIdb: includeFiles ? extraIdb : undefined
       };
       const jsonStr = JSON.stringify(payload);
       const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
@@ -13991,10 +14124,12 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       safeLocalStorageSet("kaoyan28_last_backup", String(Date.now()), "备份时间戳");
+      if (typeof window.__v181RefreshBackupDot === "function") window.__v181RefreshBackupDot();
       const modal = document.getElementById("exportModal");
       if (modal) modal.classList.add("hidden");
+      const extraCnt = extraIdb ? ((extraIdb.kaoyan28_media_v149 || []).length + (extraIdb.kaoyan28_freenote_db_v97 || []).length + (extraIdb.kaoyan28_photos_v94 || []).length) : 0;
       showToast(includeFiles
-        ? `已导出完整备份（含 ${idbFiles.length} 份答题卡/PDF文件）`
+        ? `已导出完整备份（含 ${idbFiles.length} 份答题卡/PDF 与 ${extraCnt} 项笔记/错题图片）`
         : "已导出轻量 JSON 学习记录备份");
       if (document.getElementById("backupReminder")) document.getElementById("backupReminder").remove();
     }
@@ -14131,6 +14266,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         syncConfig.lastSyncedAt = new Date().toISOString();
         saveSyncConfig();
         setSyncIndicator("ok", "云端同步成功");
+        if (typeof window.__v181RefreshBackupDot === "function") window.__v181RefreshBackupDot();
         if (!silent) showToast(isUpdate ? "已上传最新记录到云端！" : "已创建私有云端存档，请复制存档 ID 到另一台设备！");
       } catch (err) {
         setSyncIndicator("error", "云端上传失败");
@@ -18199,9 +18335,11 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
             const rDays = src.reviews ? Object.keys(src.reviews).length : 0;
             const mCnt = Array.isArray(src.mistakes) ? src.mistakes.length : 0;
             const fCnt = Array.isArray(parsed.idbFiles) ? parsed.idbFiles.length : 0;
+            const exIdb = parsed.extraIdb && typeof parsed.extraIdb === "object" ? parsed.extraIdb : null;
+            const exCnt = exIdb ? ((exIdb.kaoyan28_media_v149 || []).length + (exIdb.kaoyan28_freenote_db_v97 || []).length + (exIdb.kaoyan28_photos_v94 || []).length) : 0;
             const expTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString("zh-CN") : "未知时间";
             if (previewContent) {
-              previewContent.innerHTML = `导出时间：<strong>${escapeHtml(expTime)}</strong><br/>包含：<strong>${cDays}</strong> 天打卡 · <strong>${eCnt}</strong> 场考卷 · <strong>${rDays}</strong> 天复盘 · <strong>${mCnt}</strong> 道错题 · <strong>${fCnt}</strong> 份答题卡/PDF文件`;
+              previewContent.innerHTML = `导出时间：<strong>${escapeHtml(expTime)}</strong><br/>包含：<strong>${cDays}</strong> 天打卡 · <strong>${eCnt}</strong> 场考卷 · <strong>${rDays}</strong> 天复盘 · <strong>${mCnt}</strong> 道错题 · <strong>${fCnt}</strong> 份答题卡/PDF文件` + (exCnt > 0 ? ` · <strong>${exCnt}</strong> 项笔记/错题图片` : "");
             }
             if (previewBox) previewBox.classList.remove("hidden");
           } catch (err) {
@@ -18302,6 +18440,18 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
               if (src.skippedTasks && typeof src.skippedTasks === "object") {
                 appState.skippedTasks = Object.assign({}, appState.skippedTasks || {}, src.skippedTasks);
               }
+              if (src.dismissedConflicts && typeof src.dismissedConflicts === "object") {
+                appState.dismissedConflicts = Object.assign({}, appState.dismissedConflicts || {}, src.dismissedConflicts);
+              }
+              if (Array.isArray(src.shiftLogs)) {
+                const curLogs = Array.isArray(appState.shiftLogs) ? appState.shiftLogs.slice() : [];
+                const seenLogs = new Set(curLogs.map(x => JSON.stringify(x)));
+                src.shiftLogs.forEach(x => { const s = JSON.stringify(x); if (!seenLogs.has(s)) { curLogs.push(x); seenLogs.add(s); } });
+                appState.shiftLogs = curLogs;
+              }
+              if (src.signupChecks && typeof src.signupChecks === "object") {
+                appState.signupChecks = Object.assign({}, appState.signupChecks || {}, src.signupChecks);
+              }
               if (src.restDays && typeof src.restDays === "object") {
                 appState.restDays = Object.assign({}, appState.restDays || {}, src.restDays);
               }
@@ -18321,9 +18471,12 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
               if (src.examDayPrep && typeof src.examDayPrep === "object") appState.examDayPrep = normalizeExamDayPrep(src.examDayPrep);
               appState.customTasks = (src.customTasks && typeof src.customTasks === "object") ? src.customTasks : {};
               appState.planMoves = (src.planMoves && typeof src.planMoves === "object") ? src.planMoves : {};
+              appState.dismissedConflicts = (src.dismissedConflicts && typeof src.dismissedConflicts === "object") ? src.dismissedConflicts : {};
               appState.skippedTasks = (src.skippedTasks && typeof src.skippedTasks === "object") ? src.skippedTasks : {};
+              appState.shiftLogs = Array.isArray(src.shiftLogs) ? src.shiftLogs : [];
               appState.restDays = (src.restDays && typeof src.restDays === "object") ? src.restDays : {};
               appState.makeupPool = Array.isArray(src.makeupPool) ? src.makeupPool : [];
+              appState.signupChecks = (src.signupChecks && typeof src.signupChecks === "object") ? src.signupChecks : {};
               appState.quickNotes = (src.quickNotes && typeof src.quickNotes === "object") ? src.quickNotes : {};
             }
             v69LSRestore(src.ls, isMerge);
@@ -18342,11 +18495,19 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
                 reportStorageError(idbErr, "恢复答题卡/PDF文件库");
               }
             }
+            let restoredExtraCount = 0;
+            if (parsed.extraIdb && typeof parsed.extraIdb === "object") {
+              try {
+                restoredExtraCount = await v181RestoreAllExtraIdb(parsed.extraIdb);
+              } catch (idbErr2) {
+                reportStorageError(idbErr2, "恢复自由笔记/错题图片库");
+              }
+            }
             closeModal();
             renderMiniCalendar();
             switchTab(appState.activeTab);
-            showToast(restoredFilesCount > 0
-              ? `已成功恢复打卡数据与 ${restoredFilesCount} 份答题卡/PDF文件！`
+            showToast((restoredFilesCount > 0 || restoredExtraCount > 0)
+              ? `已成功恢复打卡数据、${restoredFilesCount} 份答题卡/PDF 与 ${restoredExtraCount} 项笔记/错题图片！`
               : "备份数据已成功恢复！");
           } catch (err) {
             errBox.textContent = "JSON 文件解析失败，请确认是有效的备份文件。";
@@ -22391,11 +22552,11 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
 })();
 </script>
 <script src="./knowledge-data.js?v=172"></script>
-<script src="./v95-features.js?v=178"></script>
+<script src="./v95-features.js?v=181"></script>
 <script src="./v96-split-notes.js?v=178"></script>
 <script src="./v97-freenote.js?v=178"></script>
   <script src="./v121-core.js?v=180"></script>
-  <script src="./v115-loop.js?v=178"></script>
+  <script src="./v115-loop.js?v=181"></script>
   <script src="./v123-plan-import.js?v=178"></script>
   <script src="./v149-suite.js?v=178"></script>
   <script src="./exam-vault.js?v=172"></script>
@@ -22544,26 +22705,40 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     });
     try { if (typeof renderExamList === "function") renderExamList(); } catch(err){}
   });
-  // v109: 3-day backup/sync gentle reminder dot on top-right Data & Settings button
+  // v109/v181: 3-day backup/sync gentle reminder dot on top-right Data & Settings button
+  function parseBackupTs(raw){
+    if (!raw) return 0;
+    var s = String(raw).trim().replace(/^"|"$/g, "");
+    if (!s) return 0;
+    if (/^\d{10,13}$/.test(s)) return Number(s);
+    var n = new Date(s).getTime();
+    return isFinite(n) && n > 0 ? n : 0;
+  }
   function checkBackupFreshness(){
     try {
       var dot = document.getElementById("syncHeaderDot");
       var btn = document.getElementById("btnTopMoreMenu");
       if (!dot || !btn) return;
       var ts = [
+        localStorage.getItem("kaoyan28_v95_last_backup"),
         localStorage.getItem("kaoyan28_v95_last_bk"),
         localStorage.getItem("kaoyan28_last_backup"),
-        (typeof appState !== "undefined" && appState && appState.sync && appState.sync.lastSyncAt) || ""
-      ].filter(Boolean).map(function(s){ return new Date(s).getTime(); }).filter(function(n){ return isFinite(n) && n > 0; });
+        (typeof syncConfig !== "undefined" && syncConfig && syncConfig.lastSyncedAt) || ""
+      ].map(parseBackupTs).filter(function(n){ return n > 0; });
       var latest = ts.length ? Math.max.apply(null, ts) : 0;
       var stale = !latest || (Date.now() - latest) > 3 * 86400000;
       if (stale) {
         dot.style.background = "#F59E0B";
         dot.classList.add("animate-pulse");
         btn.title = "距上次备份/云同步已超 3 天，点此导出或同步防丢";
+      } else {
+        dot.style.background = "";
+        dot.classList.remove("animate-pulse");
+        btn.title = "云同步、备份恢复与周报";
       }
     } catch(e){}
   }
+  window.__v181RefreshBackupDot = checkBackupFreshness;
   setTimeout(checkBackupFreshness, 1200);
   // v110b: Disable browser autofill on all inputs/textareas so Edge never auto-fills old text into search boxes
   function disableAutofillEverywhere(){

@@ -947,34 +947,67 @@
     openPrintWindow("28考研 · 844信号与系统 & 数学二核心公式卡片集", body);
   }
 
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve) {
+      if (!blob || typeof FileReader === "undefined") { resolve(""); return; }
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(typeof fr.result === "string" ? fr.result : ""); };
+        fr.onerror = function () { resolve(""); };
+        fr.readAsDataURL(blob);
+      } catch (e) { resolve(""); }
+    });
+  }
+
   function printMistakes() {
-    dumpIdb("kaoyan28_photos_v94").then(function (db) {
+    Promise.all([dumpIdb("kaoyan28_photos_v94"), dumpIdb("kaoyan28_media_v149")]).then(function (dbs) {
       var photos = [];
-      Object.keys(db).forEach(function (k) { photos = photos.concat(db[k] || []); });
-      var rev = (window.appState && appState.reviews) || {};
-      var body = "";
-      Object.keys(rev).sort().reverse().forEach(function (dt) {
-        var day = rev[dt] || {};
-        Object.keys(day).forEach(function (sub) {
-          var o = day[sub];
-          if (o && (o.wrong || o.method)) {
-            body += '<div class="card"><b>' + esc(dt) + ' · ' + esc(SUB_NAME[sub] || sub) + '</b><div><b>错题与错因：</b>' + esc(o.wrong || "—") + '</div><div><b>核心方法：</b>' + esc(o.method || "—") + '</div></div>';
-          }
+      Object.keys(dbs[0] || {}).forEach(function (k) { photos = photos.concat(dbs[0][k] || []); });
+      var v149Imgs = [];
+      Object.keys(dbs[1] || {}).forEach(function (k) { v149Imgs = v149Imgs.concat(dbs[1][k] || []); });
+      v149Imgs = v149Imgs.filter(function (m) { return m && m.kind === "mistake" && m.dataUrl; });
+      return Promise.all(photos.map(function (p) {
+        if (p && p.dataUrl) return Promise.resolve(p);
+        if (p && p.blob) return blobToDataUrl(p.blob).then(function (u) { return Object.assign({}, p, { dataUrl: u }); });
+        return Promise.resolve(p);
+      })).then(function (normPhotos) {
+        var rev = (window.appState && appState.reviews) || {};
+        var body = "";
+        Object.keys(rev).sort().reverse().forEach(function (dt) {
+          var day = rev[dt] || {};
+          Object.keys(day).forEach(function (sub) {
+            var o = day[sub];
+            if (o && (o.wrong || o.method)) {
+              body += '<div class="card"><b>' + esc(dt) + ' · ' + esc(SUB_NAME[sub] || sub) + '</b><div><b>错题与错因：</b>' + esc(o.wrong || "—") + '</div><div><b>核心方法：</b>' + esc(o.method || "—") + '</div></div>';
+            }
+          });
         });
+        normPhotos.concat(v149Imgs).forEach(function (p) {
+          if (!p) return;
+          body += '<div class="card"><b>拍照错题 · ' + esc(p.date || "") + ' ' + esc(p.subject || "") + ' ' + esc(p.note || p.title || "") + '</b>' + (p.dataUrl ? '<div style="margin-top:6px"><img src="' + p.dataUrl + '" style="max-width:100%;max-height:320px;border-radius:6px"></div>' : '') + '</div>';
+        });
+        if (!body) body = '<p>当前尚未记录复盘错题或拍照错题，记录后即可在此一键导出打印版 PDF。</p>';
+        openPrintWindow("28考研 · 专属错题本打印版", body);
       });
-      photos.forEach(function (p) {
-        body += '<div class="card"><b>拍照错题 · ' + esc(p.date || "") + ' ' + esc(p.subject || "") + ' ' + esc(p.note || "") + '</b>' + (p.dataUrl ? '<div style="margin-top:6px"><img src="' + p.dataUrl + '" style="max-width:100%;max-height:320px;border-radius:6px"></div>' : '') + '</div>';
-      });
-      if (!body) body = '<p>当前尚未记录复盘错题或拍照错题，记录后即可在此一键导出打印版 PDF。</p>';
-      openPrintWindow("28考研 · 专属错题本打印版", body);
     });
   }
 
   function renderTools() {
-    var lastBk = lsGet(K.BACKUP_AT, "从未备份");
+    var lastBk = lsGet(K.BACKUP_AT, "");
+    var mainBkRaw = "";
+    try { mainBkRaw = localStorage.getItem("kaoyan28_last_backup") || ""; } catch (e) {}
+    var lastLabel = "";
+    var tsList = [lastBk, mainBkRaw].map(function (v) {
+      if (!v) return 0;
+      var s = String(v).trim().replace(/^"|"$/g, "");
+      if (/^\d{10,13}$/.test(s)) return Number(s);
+      var t = new Date(s).getTime();
+      return isFinite(t) ? t : 0;
+    }).filter(function (n) { return n > 0; });
+    if (tsList.length) lastLabel = iso(new Date(Math.max.apply(null, tsList)));
     var html = '<div class="v95-grid2">';
     html += '<div class="v95-card"><div style="font-size:14px;font-weight:700;margin-bottom:6px">☁️ 数据备份与恢复提示</div>';
-    html += '<div style="font-size:12.5px;color:#475569">完整备份导入/导出与云同步已统一收归右上角 <b>「⚙ 数据与设置」</b> 菜单（上次完整备份：<b>' + (last ? last.slice(0, 10) : "尚未备份") + '</b>）。</div></div>';
+    html += '<div style="font-size:12.5px;color:#475569">完整备份导入/导出与云同步已统一收归右上角 <b>「⚙ 数据与设置」</b> 菜单（上次完整备份：<b>' + esc(lastLabel || "尚未备份") + '</b>）。</div></div>';
 
     html += '<div class="v95-card"><div style="font-size:15px;font-weight:700;margin-bottom:6px">🖨️ 错题本 & 公式卡片一键导出打印 PDF</div>';
     html += '<div style="font-size:12.5px;color:#475569;margin-bottom:10px">生成专为 A4 纸张排版的清晰打印视图，点击打印弹窗中的「另存为 PDF」即可离线保存或打印考前翻看。</div>';
