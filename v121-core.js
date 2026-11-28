@@ -301,15 +301,27 @@
     "#v122FsOverlay {",
     "  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;",
     "  align-items: center; justify-content: center; padding: 24px 16px; user-select: none;",
-    "  background: #090B10; color: #F8FAFC;",
+    "  background: radial-gradient(ellipse at 50% 38%, #0C2340 0%, #071324 52%, #040812 100%); color: #F8FAFC;",
+    "  transition: background 0.45s ease, color 0.3s ease;",
     "}",
     "#v122FsOverlay.hidden { display: none !important; }",
-    "#v122FsOverlay.is-paper { background: #F6F3EB; color: #18181B; }",
+    "#v122FsOverlay.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #0C2340 0%, #071324 52%, #040812 100%); }",
+    "#v122FsOverlay.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); }",
+    "#v122FsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); color: #18181B; }",
+    "#v122FsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); }",
+    "#v122FsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); }",
     "[data-v126-hg=\"fs\"], .v173-fs-hg-wrap { display: inline-flex !important; align-items: center; justify-content: center; margin: 0 0 clamp(14px, 2.8vh, 26px) 0 !important; }",
     "[data-v126-hg=\"fs\"] canvas, .v173-fs-hg-wrap canvas { max-height: 24vh; width: auto !important; }",
-    "#v173TimerFsOverlay { position: fixed; inset: 0; z-index: 10090; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; user-select: none; background: #090B10; color: #F8FAFC; }",
+    "#v173TimerFsOverlay { position: fixed; inset: 0; z-index: 10090; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; user-select: none; background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); color: #F8FAFC; transition: background 0.45s ease, color 0.3s ease; }",
     "#v173TimerFsOverlay.hidden { display: none !important; }",
-    "#v173TimerFsOverlay.is-paper { background: #F6F3EB; color: #18181B; }",
+    "#v173TimerFsOverlay.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #0C2340 0%, #071324 52%, #040812 100%); }",
+    "#v173TimerFsOverlay.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #2E1D07 0%, #191005 52%, #0B0804 100%); }",
+    "#v173TimerFsOverlay.is-paper { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); color: #18181B; }",
+    "#v173TimerFsOverlay.is-paper.is-hg-blue { background: radial-gradient(ellipse at 50% 38%, #EBF6FF 0%, #F2F8FD 58%, #E6F1FA 100%); }",
+    "#v173TimerFsOverlay.is-paper.is-hg-amber { background: radial-gradient(ellipse at 50% 38%, #FEF7E4 0%, #FBF5E6 58%, #F6ECD4 100%); }",
+    ".v187-fs-particles { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; display: block; }",
+    "#v122FsOverlay > *:not(.v187-fs-particles):not(.v177-fs-clock):not(.v122-fs-bar), #v173TimerFsOverlay > *:not(.v187-fs-particles):not(.v177-fs-clock):not(.v122-fs-bar) { position: relative; z-index: 1; }",
+    ".v177-fs-clock, .v122-fs-bar { z-index: 2; }",
     "#v173TimerFsDigits { font-family: 'Outfit', 'Helvetica Neue', 'Segoe UI Light', 'PingFang SC', sans-serif; font-variant-numeric: tabular-nums; font-weight: 100; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; text-align: center; font-size: clamp(3rem, 13.5vw, 11.4rem); }",
     "#v173TimerFsDigits .v122-sep { opacity: 0.22; margin: 0 0.1em; font-weight: 100; position: relative; top: -0.06em; }",
     "#v173TimerFsMeta { margin-top: 14px; font-size: 13px; font-weight: 600; opacity: 0.62; letter-spacing: 0.04em; text-align: center; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
@@ -377,15 +389,17 @@
     todaySec.insertBefore(card, todaySec.firstChild);
 
     // Fullscreen pure overlay
+    var initHomeHg = "blue";
+    try { if (localStorage.getItem("kaoyan28_v176_home_hg") === "amber") initHomeHg = "amber"; } catch (er) {}
     var ov = document.createElement("div");
     ov.id = "v122FsOverlay";
-    ov.className = "hidden" + (pref.fsTheme === "paper" ? " is-paper" : "");
+    ov.className = "hidden" + (pref.fsTheme === "paper" ? " is-paper" : "") + (initHomeHg === "amber" ? " is-hg-amber" : " is-hg-blue");
     ov.innerHTML =
       '<div class="v177-fs-clock" aria-live="off"><div class="v177-fs-clock-date" id="v177FsDate"></div><div class="v177-fs-clock-time" id="v177FsTime"></div></div>' +
       '<div id="v122FsDigits">000:00:00:00</div>' +
       '<div class="v122-fs-bar">' +
         '<button type="button" id="v122FsMode" class="v122-fs-btn">' + MODE_LABELS[pref.mode] + '</button>' +
-        '<button type="button" id="v122FsHgColor" class="v122-fs-btn">' + ((localStorage.getItem("kaoyan28_v176_home_hg") === "amber") ? "蓝色沙漏" : "金色沙漏") + '</button>' +
+        '<button type="button" id="v122FsHgColor" class="v122-fs-btn">' + (initHomeHg === "amber" ? "蓝色沙漏" : "金色沙漏") + '</button>' +
         '<button type="button" id="v122FsTheme" class="v122-fs-btn">' + (pref.fsTheme === "paper" ? "极简黑" : "护眼白") + '</button>' +
         '<button type="button" id="v122FsClose" class="v122-fs-btn">退出</button>' +
       '</div>';
@@ -459,6 +473,8 @@
       var nxt = cur === "amber" ? "blue" : "amber";
       try { localStorage.setItem("kaoyan28_v176_home_hg", nxt); } catch (er) {}
       this.textContent = nxt === "amber" ? "蓝色沙漏" : "金色沙漏";
+      ov.classList.toggle("is-hg-amber", nxt === "amber");
+      ov.classList.toggle("is-hg-blue", nxt !== "amber");
       var hgEl = document.querySelector('[data-v126-hg="fs"]');
       if (hgEl && window.__v121SetHourglassState && hgEl.__v138Engine) window.__v121SetHourglassState(hgEl, hgEl.__v138Engine.prog, hgEl.__v138Engine.flowing, nxt);
     });
@@ -488,7 +504,7 @@
   var css = document.createElement("style");
   css.id = "v126-hourglass-css";
   css.textContent = [
-    "html.v147-particles-off .v126-hg-wrap, html.v147-particles-off #v140TopbarParticles { display: none !important; }",
+    "html.v147-particles-off .v126-hg-wrap, html.v147-particles-off #v140TopbarParticles, html.v147-particles-off .v187-fs-particles { display: none !important; }",
     ".v126-hg-wrap {",
     "  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle;",
     "  background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;",
@@ -917,6 +933,99 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindParticleToggle);
   else bindParticleToggle();
 
+  // ==================== v187: Fullscreen Countdown Hourglass Particle Background ====================
+  var fsBgEngines = [];
+  function mountFsBgParticles(ov) {
+    if (!ov || ov.__v187BgMounted) return;
+    ov.__v187BgMounted = true;
+    var canvas = document.createElement("canvas");
+    canvas.className = "v187-fs-particles";
+    canvas.setAttribute("aria-hidden", "true");
+    ov.insertBefore(canvas, ov.firstChild);
+    var ctx = canvas.getContext("2d");
+    var W = window.innerWidth || 1280, H = window.innerHeight || 720;
+    var pts = [];
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = Math.max(320, window.innerWidth || 1280);
+      H = Math.max(320, window.innerHeight || 720);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var want = W < 640 ? 68 : 115;
+      while (pts.length < want) {
+        var ang = Math.random() * Math.PI * 2;
+        var spd = 0.08 + Math.random() * 0.28;
+        pts.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: Math.cos(ang) * spd,
+          vy: (Math.sin(ang) * 0.65 - 0.12) * spd,
+          r: 0.6 + Math.random() * 1.55,
+          ph: Math.random() * Math.PI * 2,
+          twk: 1.0 + Math.random() * 2.2,
+          sway: 0.35 + Math.random() * 0.95,
+          tone: Math.random()
+        });
+      }
+      if (pts.length > want) pts.length = want;
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+    fsBgEngines.push({
+      ov: ov,
+      draw: function (t) {
+        if (!ov.isConnected || ov.classList.contains("hidden")) return;
+        var isAmber = ov.classList.contains("is-hg-amber");
+        var isPaper = ov.classList.contains("is-paper");
+        var pal = isAmber ? PALETTES.amber : PALETTES.blue;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // Soft ambient stardust halo behind the hourglass
+        var cx = W * 0.5, cy = H * 0.38;
+        var rad = Math.min(W, H) * 0.52;
+        var halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        halo.addColorStop(0, pal.glow1 + (isPaper ? "0.14)" : "0.20)"));
+        halo.addColorStop(0.5, pal.glow2 + (isPaper ? "0.06)" : "0.09)"));
+        halo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, W, H);
+
+        for (var i = 0; i < pts.length; i++) {
+          var p = pts[i];
+          p.x += (p.vx + Math.sin(t * p.sway + p.ph) * 0.09) * 1.8;
+          p.y += (p.vy + Math.cos(t * p.sway * 0.8 + p.ph) * 0.08) * 1.8;
+          if (p.x < -8) p.x = W + 8;
+          if (p.x > W + 8) p.x = -8;
+          if (p.y < -8) p.y = H + 8;
+          if (p.y > H + 8) p.y = -8;
+
+          var twk = 0.5 + 0.5 * Math.sin(t * p.twk + p.ph);
+          ctx.globalAlpha = isPaper ? (0.16 + 0.36 * twk) : (0.18 + 0.58 * twk);
+          if (isAmber) {
+            if (isPaper) {
+              ctx.fillStyle = p.tone < 0.35 ? "rgb(217,119,6)" : (p.tone < 0.72 ? "rgb(245,158,11)" : "rgb(180,83,9)");
+            } else {
+              ctx.fillStyle = p.tone < 0.35 ? "rgb(254,243,199)" : (p.tone < 0.72 ? "rgb(251,191,36)" : "rgb(217,119,6)");
+            }
+          } else {
+            if (isPaper) {
+              ctx.fillStyle = p.tone < 0.35 ? "rgb(2,132,199)" : (p.tone < 0.72 ? "rgb(14,165,233)" : "rgb(37,99,235)");
+            } else {
+              ctx.fillStyle = p.tone < 0.35 ? "rgb(186,230,253)" : (p.tone < 0.72 ? "rgb(56,189,248)" : "rgb(37,99,235)");
+            }
+          }
+          var pd = p.r * 2;
+          ctx.fillRect(p.x - p.r, p.y - p.r, pd, pd);
+        }
+      }
+    });
+  }
+
   // v144/v147: Single shared 24fps loop — pauses in background tab or power-save mode
   var lastAnimMs = 0;
   function animLoop(ms) {
@@ -926,6 +1035,7 @@
     lastAnimMs = ms;
     var tSec = ms / 1000;
     if (topbarEng) topbarEng.draw(tSec);
+    for (var b = 0; b < fsBgEngines.length; b++) fsBgEngines[b].draw(tSec);
     for (var i = activeInstances.length - 1; i >= 0; i--) {
       var item = activeInstances[i];
       if (!item.wrap || !item.wrap.isConnected) {
@@ -1229,7 +1339,7 @@
       if (fsOv && fsOv.isConnected) return fsOv;
       fsOv = document.createElement("div");
       fsOv.id = "v173TimerFsOverlay";
-      fsOv.className = "hidden" + (fsPaper ? " is-paper" : "");
+      fsOv.className = "hidden" + (fsPaper ? " is-paper" : "") + (fsHgTheme === "amber" ? " is-hg-amber" : " is-hg-blue");
       fsOv.innerHTML =
         '<div class="v177-fs-clock" aria-live="off"><div class="v177-fs-clock-date" id="v177TimerFsDate"></div><div class="v177-fs-clock-time" id="v177TimerFsTime"></div></div>' +
         '<div id="v173TimerFsHgMount" class="v173-fs-hg-wrap"></div>' +
@@ -1241,6 +1351,7 @@
           '<button type="button" id="v173TimerFsClose" class="v122-fs-btn">退出</button>' +
         '</div>';
       document.body.appendChild(fsOv);
+      mountFsBgParticles(fsOv);
 
       var mount = document.getElementById("v173TimerFsHgMount");
       if (mount && typeof createHourglass === "function") {
@@ -1297,6 +1408,8 @@
       var running = Boolean(t && t.running && rem > 0);
       if (dig) dig.innerHTML = fmtClockHtml(rem);
       if (tog) tog.textContent = running ? "暂停" : "继续";
+      fsOv.classList.toggle("is-hg-amber", fsHgTheme === "amber");
+      fsOv.classList.toggle("is-hg-blue", fsHgTheme !== "amber");
       if (fsHg) setHourglassState(fsHg, prog, running, fsHgTheme);
     }
 
@@ -1321,6 +1434,8 @@
 
 
   function start() {
+    var homeFs = document.getElementById("v122FsOverlay");
+    if (homeFs) mountFsBgParticles(homeFs);
     tickHourglasses();
     setInterval(function () { if (!document.hidden) tickHourglasses(); }, 1000);
   }
