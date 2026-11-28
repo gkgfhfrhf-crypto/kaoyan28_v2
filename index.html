@@ -17154,7 +17154,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       });
 
       // Inline review tabs & inputs
-      document.getElementById("reviewSubjectTabs").addEventListener("click", e => {
+      document.getElementById("reviewSubjectTabs")?.addEventListener("click", e => {
         const btn = e.target.closest(".review-sub-btn");
         if (!btn) return;
         appState.activeReviewSubject = btn.dataset.reviewSubject;
@@ -17162,10 +17162,10 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       if (typeof syncAllReviewExpandHeights === "function") syncAllReviewExpandHeights();
       });
       ["revKnowledge", "revErrors", "revMethods"].forEach(id => {
-        document.getElementById(id).addEventListener("input", saveInlineReviewField);
+        document.getElementById(id)?.addEventListener("input", saveInlineReviewField);
       });
       const revColsEl = document.getElementById("dailyReviewColumns");
-      revColsEl.addEventListener("change", async e => {
+      revColsEl?.addEventListener("change", async e => {
         const inp = e.target;
         const col = inp && inp.dataset ? inp.dataset.revUpload : "";
         if (!col || !inp.files || inp.files.length === 0) return;
@@ -17193,7 +17193,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         await renderReviewAttachments();
         showToast("AI 复盘附件已保存！");
       });
-      revColsEl.addEventListener("click", async e => {
+      revColsEl?.addEventListener("click", async e => {
         const delBtn = e.target.closest("[data-rev-del-id]");
         if (delBtn) {
           await deleteExamFile(delBtn.dataset.revDelId);
@@ -17422,7 +17422,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       });
 
       // AI Prompt Copy: Daily 3-Column Review
-      document.getElementById("btnCopyAiReviewPrompt").addEventListener("click", () => {
+      document.getElementById("btnCopyAiReviewPrompt")?.addEventListener("click", () => {
         const rec = SCHEDULE_MAP[appState.selectedDate];
         const subName = appState.activeReviewSubject;
         const subIdMap = { "考研数学": "math", "西大844信号": "signal", "英语": "english", "考研政治": "politics" };
@@ -17444,7 +17444,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         copyTextSmart(prompt, "已复制【AI 标准答题卡提示词】，粘贴发给 AI 即可！");
       });
 
-      document.getElementById("btnCopyDailyReview").addEventListener("click", () => {
+      document.getElementById("btnCopyDailyReview")?.addEventListener("click", () => {
         const text = `【${appState.selectedDate} ${appState.activeReviewSubject} 完工总复盘】\n① 学习知识点：\n${document.getElementById("revKnowledge").value}\n\n② 题目错误与错因归类：\n${document.getElementById("revErrors").value}\n\n③ 核心做题方法：\n${document.getElementById("revMethods").value}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast("已复制本学科三栏复盘")).catch(() => fallbackCopy(text));
@@ -17863,7 +17863,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           v52Copy(pre.textContent);
         }
       });
-      document.getElementById("inputDailyExamSummary").addEventListener("change", async e => {
+      document.getElementById("inputDailyExamSummary")?.addEventListener("change", async e => {
         const files = Array.from(e.target.files || []);
         e.target.value = "";
         if (!files.length) return;
@@ -17887,7 +17887,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         await v49RenderExamSummary();
         showToast("试卷总结已归档到当日复盘");
       });
-      document.getElementById("revExamSummaryFiles").addEventListener("click", async e => {
+      document.getElementById("revExamSummaryFiles")?.addEventListener("click", async e => {
         const delBtn = e.target.closest("[data-rev-del-id]");
         if (delBtn) {
           await deleteExamFile(delBtn.dataset.revDelId);
