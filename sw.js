@@ -1,9 +1,9 @@
 /* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v197";
-const STATIC_CACHE = "kaoyan28-static-v9";
+const APP_CACHE = "kaoyan28-app-v198";
+const STATIC_CACHE = "kaoyan28-static-v10";
 
-// 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载
-const STATIC_RE = /\/(?:exam-vault|schedule-data|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|vocab-data|lucide\.min|chart\.umd)\.js$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
+// 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
+const STATIC_RE = /\/(?:exam-vault|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|vocab-data|lucide\.min|chart\.umd)\.js$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -74,12 +74,12 @@ self.addEventListener("fetch", (event) => {
         }
       }
 
-      // 2. 静态大库 & 带 ?v= 版本号的资源：精确命中即 0ms 返回，彻底消除刷新时的并发后台重下风暴
+      // 2. 静态大库 & 带 ?v= 版本号的资源：精确命中即 0ms 返回；回源时加 no-cache 防止命中浏览器旧 HTTP 磁盘缓存
       if (isStatic || isVersioned) {
         const exactHit = await cache.match(req);
         if (exactHit) return exactHit;
         try {
-          const net = await fetch(req);
+          const net = await fetch(req, { cache: "no-cache" });
           if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
             cache.put(req, net.clone()).catch(() => {});
           }
