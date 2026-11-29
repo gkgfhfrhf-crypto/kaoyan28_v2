@@ -148,27 +148,69 @@
       border-color: #475569;
       color: #F1F5F9;
     }
-    /* v13 subtle subject page backgrounds (close to #F6F8FB, gentle & distinct) */
+    /* v189: 温润柔和桔黄色底色 + 若隐若现暖金微尘粒子 + 分科四科独立氛围色 */
     body {
-      transition: background-color 0.25s ease;
+      background-color: #FFF0D4;
+      background-image:
+        radial-gradient(ellipse 72% 58% at 15% 12%, rgba(255, 168, 76, 0.26), transparent 62%),
+        radial-gradient(ellipse 68% 58% at 88% 84%, rgba(253, 186, 116, 0.24), transparent 62%),
+        linear-gradient(145deg, #FFEBD0 0%, #FFF3DF 50%, #FFF7E8 100%);
+      background-attachment: fixed;
+      transition: background-color 0.3s ease;
     }
-    body[data-subject-theme="math"] { background-color: #DCEAFF !important; }
-    body[data-subject-theme="signal"] { background-color: #D6F2EE !important; }
-    body[data-subject-theme="english"] { background-color: #FBEAC9 !important; }
-    body[data-subject-theme="politics"] { background-color: #E7DDFD !important; }
-    html.dark body[data-subject-theme="math"] { background-color: #10203D !important; }
-    html.dark body[data-subject-theme="signal"] { background-color: #083344 !important; }
-    html.dark body[data-subject-theme="english"] { background-color: #2D2111 !important; }
-    html.dark body[data-subject-theme="politics"] { background-color: #23173B !important; }
-    /* v15 distinct small-block backgrounds, distinct review header & column tints, distinct paperlib colors */
-    body[data-paperlib-theme="math"] { background-color: #FDF2F8 !important; }
-    body[data-paperlib-theme="signal"] { background-color: #F7FEE7 !important; }
-    body[data-paperlib-theme="english"] { background-color: #FFF7ED !important; }
-    body[data-paperlib-theme="politics"] { background-color: #E6FAFD !important; }
-    html.dark body[data-paperlib-theme="math"] { background-color: #2A1220 !important; }
-    html.dark body[data-paperlib-theme="signal"] { background-color: #1A2408 !important; }
-    html.dark body[data-paperlib-theme="english"] { background-color: #2A1608 !important; }
-    html.dark body[data-paperlib-theme="politics"] { background-color: #0B2429 !important; }
+    html.dark-mode body, html.dark body {
+      background-color: #0B1220 !important;
+      background-image:
+        radial-gradient(ellipse 70% 55% at 18% 15%, rgba(30, 64, 175, 0.20), transparent 60%),
+        radial-gradient(ellipse 68% 58% at 85% 84%, rgba(2, 132, 199, 0.15), transparent 60%) !important;
+      background-attachment: fixed !important;
+    }
+    body[data-subject-theme="math"] {
+      background-color: #F2F7FD !important;
+      background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(147, 197, 253, 0.22), transparent 62%) !important;
+    }
+    body[data-subject-theme="signal"] {
+      background-color: #F0FAF8 !important;
+      background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(94, 234, 212, 0.20), transparent 62%) !important;
+    }
+    body[data-subject-theme="english"] {
+      background-color: #FDF9EE !important;
+      background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(253, 224, 71, 0.20), transparent 62%) !important;
+    }
+    body[data-subject-theme="politics"] {
+      background-color: #F7F4FE !important;
+      background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(196, 181, 253, 0.22), transparent 62%) !important;
+    }
+    html.dark-mode body[data-subject-theme="math"], html.dark body[data-subject-theme="math"] { background-color: #0B172A !important; }
+    html.dark-mode body[data-subject-theme="signal"], html.dark body[data-subject-theme="signal"] { background-color: #082024 !important; }
+    html.dark-mode body[data-subject-theme="english"], html.dark body[data-subject-theme="english"] { background-color: #1F170B !important; }
+    html.dark-mode body[data-subject-theme="politics"], html.dark body[data-subject-theme="politics"] { background-color: #19112B !important; }
+    body[data-paperlib-theme="math"] { background-color: #F2F7FD !important; }
+    body[data-paperlib-theme="signal"] { background-color: #F0FAF8 !important; }
+    body[data-paperlib-theme="english"] { background-color: #FDF9EE !important; }
+    body[data-paperlib-theme="politics"] { background-color: #F7F4FE !important; }
+    html.dark-mode body[data-paperlib-theme="math"], html.dark body[data-paperlib-theme="math"] { background-color: #0B172A !important; }
+    html.dark-mode body[data-paperlib-theme="signal"], html.dark body[data-paperlib-theme="signal"] { background-color: #082024 !important; }
+    html.dark-mode body[data-paperlib-theme="english"], html.dark body[data-paperlib-theme="english"] { background-color: #1F170B !important; }
+    html.dark-mode body[data-paperlib-theme="politics"], html.dark body[data-paperlib-theme="politics"] { background-color: #19112B !important; }
+
+    /* Global subtle drifting particles layer behind translucent frosted cards */
+    #v189GlobalParticles {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 0; display: block;
+    }
+    html.v147-particles-off #v189GlobalParticles { display: none !important; }
+    body > *:not(#v189GlobalParticles):not(#v122FsOverlay):not(#v173TimerFsOverlay):not(.fixed) { position: relative; z-index: 1; }
+    #initialSidebarNav, #v93CircuitNav {
+      background: rgba(255, 255, 255, 0.86) !important;
+      backdrop-filter: blur(12px) !important;
+      -webkit-backdrop-filter: blur(12px) !important;
+      border-color: rgba(203, 213, 225, 0.78) !important;
+    }
+    html.dark-mode #initialSidebarNav, html.dark-mode #v93CircuitNav {
+      background: rgba(15, 26, 46, 0.78) !important;
+      border-color: rgba(56, 189, 248, 0.25) !important;
+    }
 
     .v15-card-review-main {
       background: linear-gradient(180deg, #F4F7FF 0%, #FFFFFF 90px) !important;
@@ -366,36 +408,36 @@
     html.dark .v15-col-knowledge textarea, html.dark .v15-col-errors textarea,
     html.dark .v15-col-methods textarea, html.dark .v15-col-ai textarea, html.dark .v15-col-ai input { background: #0F172A !important; color: #F1F5F9 !important; }
 
-    /* ===== v88 panel palettes ===== */
-    .pn-sakura{--pn-bg:#FFF0F6;--pn-bd:#F9A8D4;--pn-ttl:#BE185D;--pn-in:#FFFAFC;}
-    html.dark-mode .pn-sakura,html.dark .pn-sakura{--pn-bg:#2A1220;--pn-bd:#9D174D;--pn-ttl:#F9A8D4;--pn-in:#1E0E17;}
-    .pn-lime{--pn-bg:#F4FCE3;--pn-bd:#A3E635;--pn-ttl:#3F6212;--pn-in:#FBFFF2;}
-    html.dark-mode .pn-lime,html.dark .pn-lime{--pn-bg:#1A2610;--pn-bd:#4D7C0F;--pn-ttl:#BEF264;--pn-in:#121B0B;}
-    .pn-coral{--pn-bg:#FFF1EA;--pn-bd:#FDBA9A;--pn-ttl:#C2410C;--pn-in:#FFFAF7;}
-    html.dark-mode .pn-coral,html.dark .pn-coral{--pn-bg:#2B1810;--pn-bd:#9A3412;--pn-ttl:#FDBA74;--pn-in:#1E110B;}
-    .pn-lake{--pn-bg:#E6FAFD;--pn-bd:#67E8F9;--pn-ttl:#0E7490;--pn-in:#F5FEFF;}
-    html.dark-mode .pn-lake,html.dark .pn-lake{--pn-bg:#0B2429;--pn-bd:#155E75;--pn-ttl:#67E8F9;--pn-in:#071A1E;}
-    .pn-indigo{--pn-bg:#EEF0FF;--pn-bd:#A5B4FC;--pn-ttl:#3730A3;--pn-in:#FAFAFF;}
-    html.dark-mode .pn-indigo,html.dark .pn-indigo{--pn-bg:#1B1D3D;--pn-bd:#4338CA;--pn-ttl:#A5B4FC;--pn-in:#12142B;}
-    .pn-amber{--pn-bg:#FFF8E1;--pn-bd:#FCD34D;--pn-ttl:#92400E;--pn-in:#FFFDF5;}
-    html.dark-mode .pn-amber,html.dark .pn-amber{--pn-bg:#2B2210;--pn-bd:#B45309;--pn-ttl:#FCD34D;--pn-in:#1D1608;}
-    .pn-violet{--pn-bg:#F5EFFF;--pn-bd:#C4B5FD;--pn-ttl:#6D28D9;--pn-in:#FCFAFF;}
-    html.dark-mode .pn-violet,html.dark .pn-violet{--pn-bg:#231A3B;--pn-bd:#6D28D9;--pn-ttl:#C4B5FD;--pn-in:#170F29;}
-    .pn-sky{--pn-bg:#E8F4FF;--pn-bd:#7DD3FC;--pn-ttl:#0369A1;--pn-in:#F7FBFF;}
-    html.dark-mode .pn-sky,html.dark .pn-sky{--pn-bg:#0E2236;--pn-bd:#0369A1;--pn-ttl:#7DD3FC;--pn-in:#091624;}
-    .pn-mint{--pn-bg:#E7FBF1;--pn-bd:#6EE7B7;--pn-ttl:#047857;--pn-in:#F6FFFA;}
-    html.dark-mode .pn-mint,html.dark .pn-mint{--pn-bg:#0B2A20;--pn-bd:#047857;--pn-ttl:#6EE7B7;--pn-in:#071C15;}
-    .pn-steel{--pn-bg:#EEF2F6;--pn-bd:#94A3B8;--pn-ttl:#334155;--pn-in:#FAFBFC;}
-    html.dark-mode .pn-steel,html.dark .pn-steel{--pn-bg:#1B2330;--pn-bd:#475569;--pn-ttl:#CBD5E1;--pn-in:#111826;}
-    .pn-plum{--pn-bg:#FBEFFA;--pn-bd:#E879F9;--pn-ttl:#A21CAF;--pn-in:#FFFAFF;}
-    html.dark-mode .pn-plum,html.dark .pn-plum{--pn-bg:#2A1329;--pn-bd:#A21CAF;--pn-ttl:#F0ABFC;--pn-in:#1D0D1C;}
-    .pn-teal{--pn-bg:#E5F7F5;--pn-bd:#5EEAD4;--pn-ttl:#0F766E;--pn-in:#F5FFFE;}
-    html.dark-mode .pn-teal,html.dark .pn-teal{--pn-bg:#0B2523;--pn-bd:#0F766E;--pn-ttl:#5EEAD4;--pn-in:#071A18;}
-    .pn-gold{--pn-bg:#FEF9C3;--pn-bd:#FDE047;--pn-ttl:#854D0E;--pn-in:#FEFEF0;}
-    html.dark-mode .pn-gold,html.dark .pn-gold{--pn-bg:#29250C;--pn-bd:#A16207;--pn-ttl:#FDE047;--pn-in:#1B1807;}
-    .pn-rose{--pn-bg:#FFE9EC;--pn-bd:#FDA4AF;--pn-ttl:#BE123C;--pn-in:#FFF8F9;}
-    html.dark-mode .pn-rose,html.dark .pn-rose{--pn-bg:#2B1118;--pn-bd:#9F1239;--pn-ttl:#FDA4AF;--pn-in:#1E0B10;}
-    html .pn.pn{background:var(--pn-bg)!important;border-color:var(--pn-bd)!important;background-image:none!important}
+    /* ===== v88/v189 半虚化磨砂柔彩玻璃色板（不发白 · 透出天蓝粒子背景 · 与导航严格一一对应） ===== */
+    .pn-sakura{--pn-bg:rgba(255,232,242,0.74);--pn-bd:#F9A8D4;--pn-ttl:#BE185D;--pn-in:rgba(255,246,250,0.82);}
+    html.dark-mode .pn-sakura,html.dark .pn-sakura{--pn-bg:rgba(42,18,32,0.76);--pn-bd:#9D174D;--pn-ttl:#F9A8D4;--pn-in:rgba(30,14,23,0.82);}
+    .pn-lime{--pn-bg:rgba(238,250,214,0.76);--pn-bd:#A3E635;--pn-ttl:#3F6212;--pn-in:rgba(249,254,238,0.84);}
+    html.dark-mode .pn-lime,html.dark .pn-lime{--pn-bg:rgba(26,38,16,0.76);--pn-bd:#4D7C0F;--pn-ttl:#BEF264;--pn-in:rgba(18,27,11,0.82);}
+    .pn-coral{--pn-bg:rgba(255,234,222,0.76);--pn-bd:#FDBA9A;--pn-ttl:#C2410C;--pn-in:rgba(255,247,242,0.84);}
+    html.dark-mode .pn-coral,html.dark .pn-coral{--pn-bg:rgba(43,24,16,0.76);--pn-bd:#9A3412;--pn-ttl:#FDBA74;--pn-in:rgba(30,17,11,0.82);}
+    .pn-lake{--pn-bg:rgba(214,247,252,0.74);--pn-bd:#67E8F9;--pn-ttl:#0E7490;--pn-in:rgba(238,252,255,0.82);}
+    html.dark-mode .pn-lake,html.dark .pn-lake{--pn-bg:rgba(11,36,41,0.76);--pn-bd:#155E75;--pn-ttl:#67E8F9;--pn-in:rgba(7,26,30,0.82);}
+    .pn-indigo{--pn-bg:rgba(228,233,255,0.75);--pn-bd:#A5B4FC;--pn-ttl:#3730A3;--pn-in:rgba(243,245,255,0.84);}
+    html.dark-mode .pn-indigo,html.dark .pn-indigo{--pn-bg:rgba(27,29,61,0.76);--pn-bd:#4338CA;--pn-ttl:#A5B4FC;--pn-in:rgba(18,20,43,0.82);}
+    .pn-amber{--pn-bg:rgba(255,242,208,0.78);--pn-bd:#FCD34D;--pn-ttl:#92400E;--pn-in:rgba(255,250,235,0.84);}
+    html.dark-mode .pn-amber,html.dark .pn-amber{--pn-bg:rgba(43,34,16,0.76);--pn-bd:#B45309;--pn-ttl:#FCD34D;--pn-in:rgba(29,22,8,0.82);}
+    .pn-violet{--pn-bg:rgba(238,228,255,0.76);--pn-bd:#C4B5FD;--pn-ttl:#6D28D9;--pn-in:rgba(248,244,255,0.84);}
+    html.dark-mode .pn-violet,html.dark .pn-violet{--pn-bg:rgba(35,26,59,0.76);--pn-bd:#6D28D9;--pn-ttl:#C4B5FD;--pn-in:rgba(23,15,41,0.82);}
+    .pn-sky{--pn-bg:rgba(216,240,255,0.74);--pn-bd:#7DD3FC;--pn-ttl:#0369A1;--pn-in:rgba(238,249,255,0.82);}
+    html.dark-mode .pn-sky,html.dark .pn-sky{--pn-bg:rgba(14,34,54,0.76);--pn-bd:#0369A1;--pn-ttl:#7DD3FC;--pn-in:rgba(9,22,36,0.82);}
+    .pn-mint{--pn-bg:rgba(214,249,232,0.76);--pn-bd:#6EE7B7;--pn-ttl:#047857;--pn-in:rgba(238,253,246,0.84);}
+    html.dark-mode .pn-mint,html.dark .pn-mint{--pn-bg:rgba(11,42,32,0.76);--pn-bd:#047857;--pn-ttl:#6EE7B7;--pn-in:rgba(7,28,21,0.82);}
+    .pn-steel{--pn-bg:rgba(226,236,246,0.74);--pn-bd:#94A3B8;--pn-ttl:#334155;--pn-in:rgba(242,247,252,0.82);}
+    html.dark-mode .pn-steel,html.dark .pn-steel{--pn-bg:rgba(27,35,48,0.76);--pn-bd:#475569;--pn-ttl:#CBD5E1;--pn-in:rgba(17,24,38,0.82);}
+    .pn-plum{--pn-bg:rgba(248,228,252,0.76);--pn-bd:#E879F9;--pn-ttl:#A21CAF;--pn-in:rgba(253,244,255,0.84);}
+    html.dark-mode .pn-plum,html.dark .pn-plum{--pn-bg:rgba(42,19,41,0.76);--pn-bd:#A21CAF;--pn-ttl:#F0ABFC;--pn-in:rgba(29,13,28,0.82);}
+    .pn-teal{--pn-bg:rgba(210,247,241,0.76);--pn-bd:#5EEAD4;--pn-ttl:#0F766E;--pn-in:rgba(236,253,250,0.84);}
+    html.dark-mode .pn-teal,html.dark .pn-teal{--pn-bg:rgba(11,37,35,0.76);--pn-bd:#0F766E;--pn-ttl:#5EEAD4;--pn-in:rgba(7,26,24,0.82);}
+    .pn-gold{--pn-bg:rgba(254,244,192,0.78);--pn-bd:#FDE047;--pn-ttl:#854D0E;--pn-in:rgba(255,252,230,0.84);}
+    html.dark-mode .pn-gold,html.dark .pn-gold{--pn-bg:rgba(41,37,12,0.76);--pn-bd:#A16207;--pn-ttl:#FDE047;--pn-in:rgba(27,24,7,0.82);}
+    .pn-rose{--pn-bg:rgba(255,226,232,0.76);--pn-bd:#FDA4AF;--pn-ttl:#BE123C;--pn-in:rgba(255,244,246,0.84);}
+    html.dark-mode .pn-rose,html.dark .pn-rose{--pn-bg:rgba(43,17,24,0.76);--pn-bd:#9F1239;--pn-ttl:#FDA4AF;--pn-in:rgba(30,11,16,0.82);}
+    html .pn.pn{background:var(--pn-bg)!important;border-color:var(--pn-bd)!important;background-image:none!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
     html .pn.pn :is(h1,h2,h3,h4,.pn-t,label[class*="text-[#"],label.font-bold){color:var(--pn-ttl)!important}
     html .pn.pn :is(textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color])){background-color:var(--pn-in)!important;border-color:var(--pn-bd)!important}
     html .pn.pn .bg-white:not(.pn){background-color:var(--pn-in)!important}
@@ -469,11 +511,11 @@
     html [data-select-sub]:not([style]){background:var(--ss-bg)!important;border-color:var(--ss-bd)!important}
     html.dark-mode [data-select-sub]:not([style]){background:#1E293B!important}
 
-    /* ===== v92 navigation colours ===== */
-    .tab-btn[data-tab="today"]{--nv-bg:#E7FBF1;--nv-bd:#6EE7B7;--nv-tx:#047857;--nv-on:#047857;}
-    html.dark-mode .tab-btn[data-tab="today"]{--nv-bg:#0B2A20;--nv-bd:#047857;--nv-tx:#6EE7B7;--nv-on:#047857;}
-    .mobile-tab-btn[data-tab="today"]{--nv-bg:#E7FBF1;--nv-bd:#6EE7B7;--nv-tx:#047857;--nv-on:#047857;}
-    html.dark-mode .mobile-tab-btn[data-tab="today"]{--nv-bg:#0B2A20;--nv-bd:#047857;--nv-tx:#6EE7B7;--nv-on:#047857;}
+    /* ===== v92/v189 navigation colours（今日打卡主页改为温润焦糖桔橙，适配桔黄色背景） ===== */
+    .tab-btn[data-tab="today"]{--nv-bg:#FFF3E0;--nv-bd:#FDBA74;--nv-tx:#C2590A;--nv-on:#C2590A;}
+    html.dark-mode .tab-btn[data-tab="today"]{--nv-bg:#2B190C;--nv-bd:#C2590A;--nv-tx:#FDBA74;--nv-on:#C2590A;}
+    .mobile-tab-btn[data-tab="today"]{--nv-bg:#FFF3E0;--nv-bd:#FDBA74;--nv-tx:#C2590A;--nv-on:#C2590A;}
+    html.dark-mode .mobile-tab-btn[data-tab="today"]{--nv-bg:#2B190C;--nv-bd:#C2590A;--nv-tx:#FDBA74;--nv-on:#C2590A;}
     .tab-btn[data-tab="subjects"]:not([data-subnav]){--nv-bg:#EEF0FF;--nv-bd:#A5B4FC;--nv-tx:#3730A3;--nv-on:#3730A3;}
     html.dark-mode .tab-btn[data-tab="subjects"]:not([data-subnav]){--nv-bg:#1B1D3D;--nv-bd:#4338CA;--nv-tx:#A5B4FC;--nv-on:#4338CA;}
     .mobile-tab-btn[data-tab="subjects"]:not([data-subnav]){--nv-bg:#EEF0FF;--nv-bd:#A5B4FC;--nv-tx:#3730A3;--nv-on:#3730A3;}
@@ -1464,12 +1506,130 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
   @keyframes v163SlideL { from { opacity:.3; transform:translateX(22px); } to { opacity:1; transform:translateX(0); } }
   @keyframes v163SlideR { from { opacity:.3; transform:translateX(-22px); } to { opacity:1; transform:translateX(0); } }
 </style>
+<style id="v189CreamMacaronTheme">
+  /* 套系 A · 奶油马卡龙暖浅系（全站列表/板块/按钮/选中态全部浅彩化，绝无深红/深绿/深蓝重色块；仅保留顶部倒计时蓝色与金色顶栏） */
+
+  /* 1. 左侧导航与移动底栏：每项独立暖浅色，选中态改为浅底+2px边框+5px左色条（不再变深色实心块） */
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="today"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="today"] { --nv-bg:#FFEAD6; --nv-bd:#E5985B; --nv-tx:#7C3F12; --nv-on:#FFE0C2; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-subnav="math"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-subnav="math"] { --nv-bg:#FFF1D6; --nv-bd:#E9C27D; --nv-tx:#7A5210; --nv-on:#FFE7BA; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-subnav="signal"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-subnav="signal"] { --nv-bg:#EDF5EA; --nv-bd:#A9CCA2; --nv-tx:#3B6136; --nv-on:#DFEDDA; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-subnav="english"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-subnav="english"] { --nv-bg:#FEF7D6; --nv-bd:#E8D174; --nv-tx:#786010; --nv-on:#FCEFBA; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-subnav="politics"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-subnav="politics"] { --nv-bg:#F4ECFA; --nv-bd:#CCAEE6; --nv-tx:#5C3D7A; --nv-on:#EADBF6; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="review"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="review"] { --nv-bg:#FDECEF; --nv-bd:#EBB0BC; --nv-tx:#8A3B4C; --nv-on:#FADCE2; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="paperlib"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="paperlib"] { --nv-bg:#F9EEFA; --nv-bd:#DCBAE3; --nv-tx:#6E3878; --nv-on:#F2DFF5; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="exam"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="exam"] { --nv-bg:#F6ECE2; --nv-bd:#D9BEA4; --nv-tx:#63452C; --nv-on:#EDE0D1; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="calendar"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="calendar"] { --nv-bg:#FDF2E2; --nv-bd:#E6C296; --nv-tx:#754D1E; --nv-on:#FAE6CB; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="retest"],
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="plotter"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="plotter"] { --nv-bg:#EEF5EC; --nv-bd:#B0CCA8; --nv-tx:#3E6138; --nv-on:#E1EEDF; }
+  html:not(.dark-mode):not(.dark) .tab-btn[data-tab="examday"],
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn[data-tab="examday"] { --nv-bg:#FCEAE6; --nv-bd:#E8B2A6; --nv-tx:#853D2E; --nv-on:#F8DAD3; }
+
+  /* 选中态保持温柔浅彩 + 清晰边框与左侧5px色条，文字用深暖色而非白字黑块 */
+  html:not(.dark-mode):not(.dark) .tab-btn.nav-active,
+  html:not(.dark-mode):not(.dark) .mobile-tab-btn.mobile-nav-active {
+    background: var(--nv-on) !important;
+    color: var(--nv-tx) !important;
+    border: 2px solid var(--nv-bd) !important;
+    border-left: 5px solid var(--nv-bd) !important;
+    box-shadow: 0 3px 10px rgba(133, 82, 44, 0.12) !important;
+  }
+  html:not(.dark-mode):not(.dark) .tab-btn.nav-active [class*="rounded-full"],
+  html:not(.dark-mode):not(.dark) .tab-btn.nav-active [class*="rounded-md"] {
+    background: rgba(255, 255, 255, 0.80) !important;
+    color: var(--nv-tx) !important;
+    border-color: var(--nv-bd) !important;
+  }
+  /* 分科子标签选中态也改为温柔浅彩 */
+  html:not(.dark-mode):not(.dark) .subsec-btn[data-on="1"] {
+    background: var(--sb-bg) !important;
+    color: var(--sb-tx) !important;
+    border: 2px solid var(--sb-bd) !important;
+    box-shadow: 0 2px 8px rgba(133, 82, 44, 0.14) !important;
+  }
+
+  /* 2. 全站面板色板统一奶油浅彩（去除偏冷亮蓝） */
+  html:not(.dark-mode):not(.dark) .pn-sky { --pn-bg:rgba(255,243,222,0.82); --pn-bd:#E9C27D; --pn-ttl:#7A5210; --pn-in:rgba(255,250,240,0.88); }
+  html:not(.dark-mode):not(.dark) .pn-lake { --pn-bg:rgba(237,245,234,0.82); --pn-bd:#A9CCA2; --pn-ttl:#3B6136; --pn-in:rgba(247,252,245,0.88); }
+  html:not(.dark-mode):not(.dark) .pn-indigo { --pn-bg:rgba(244,236,250,0.82); --pn-bd:#CCAEE6; --pn-ttl:#5C3D7A; --pn-in:rgba(251,247,255,0.88); }
+  html:not(.dark-mode):not(.dark) .pn-mint { --pn-bg:rgba(237,245,234,0.82); --pn-bd:#A9CCA2; --pn-ttl:#3B6136; --pn-in:rgba(247,252,245,0.88); }
+  html:not(.dark-mode):not(.dark) .pn-coral { --pn-bg:rgba(255,236,220,0.82); --pn-bd:#E8B088; --pn-ttl:#7C3F12; --pn-in:rgba(255,248,242,0.88); }
+  html:not(.dark-mode):not(.dark) .pn-rose,
+  html:not(.dark-mode):not(.dark) .pn-sakura { --pn-bg:rgba(253,236,239,0.82); --pn-bd:#EBB0BC; --pn-ttl:#8A3B4C; --pn-in:rgba(255,247,249,0.88); }
+
+  /* 3. 主操作按钮与标签全部改为奶油暖浅彩（绝无深蓝/深绿/深红/深棕重色块，保留顶部倒计时蓝色） */
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-sky-500"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-sky-600"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-blue-600"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-cyan-600"],
+  html:not(.dark-mode):not(.dark) main button[style*="#0891B2"],
+  html:not(.dark-mode):not(.dark) main button[style*="#0284C7"],
+  html:not(.dark-mode):not(.dark) main button[style*="#00BFFF"],
+  html:not(.dark-mode):not(.dark) main span[style*="#0284C7"],
+  html:not(.dark-mode):not(.dark) main span[style*="#0369A1"],
+  html:not(.dark-mode):not(.dark) main span[style*="#0891B2"],
+  html:not(.dark-mode):not(.dark) .v17-card button[class*="bg-[#78350F]"],
+  html:not(.dark-mode):not(.dark) .v17-card button[class*="bg-amber-600"],
+  html:not(.dark-mode):not(.dark) .v17-card button[class*="bg-amber-700"] {
+    background-color: #FFE4CC !important;
+    border: 1.5px solid #E5985B !important;
+    color: #7C3F12 !important;
+  }
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#E0F2FE"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#F0F9FF"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#ECFEFF"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#CFFAFE"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#DBEAFE"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[style*="#EFF6FF"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-sky-50"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-sky-100"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-cyan-50"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-cyan-100"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-blue-50"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="bg-blue-100"] {
+    background-color: #FFF4E4 !important;
+    border-color: #E8C396 !important;
+    color: #7A4B1E !important;
+  }
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="border-sky-"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="border-cyan-"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="border-blue-"] {
+    border-color: #E8C396 !important;
+  }
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-sky-"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-cyan-"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-blue-"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-[#0369A1]"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-[#0284C7]"],
+  html:not(.dark-mode):not(.dark) main :not(#v122TopCountdownCard):not(#v122TopCountdownCard *)[class*="text-[#0891B2]"] {
+    color: #7A4B1E !important;
+  }
+  html:not(.dark-mode):not(.dark) #v101StatusCard,
+  html:not(.dark-mode):not(.dark) [id*="StatusCard"] {
+    background: rgba(244, 236, 250, 0.84) !important;
+    border-color: #CCAEE6 !important;
+  }
+  html:not(.dark-mode):not(.dark) .v17c-exam-timer,
+  html:not(.dark-mode):not(.dark) .v17c-exam-score {
+    background: rgba(246, 236, 226, 0.84) !important;
+    border-color: #D9BEA4 !important;
+  }
+</style>
 </head>
 <body class="min-h-screen antialiased">
 
   <!-- Top Academic Navy Header -->
   <header class="sticky top-0 z-30 bg-[#00BFFF] text-[#083344] shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3 v93-topbar-inner">
+    <div class="w-full px-4 sm:px-6 h-14 flex items-center justify-between gap-3 v93-topbar-inner">
       <div class="flex items-center gap-2.5 min-w-0 v93-brand">
         <div class="w-8 h-8 rounded-lg bg-white/40 flex items-center justify-center shrink-0 v93-brand-mark">
           <i data-lucide="graduation-cap" class="w-5 h-5 text-[#083344]"></i>
@@ -1552,8 +1712,8 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     </div>
   </div>
 
-  <!-- Main Responsive Shell -->
-  <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-safe flex flex-col lg:flex-row gap-5">
+  <!-- Main Responsive Shell (v189: 左列表紧贴最左侧，主内容全宽展开至右端) -->
+  <div class="w-full max-w-none px-3 sm:px-5 pt-4 pb-safe flex flex-col lg:flex-row gap-4 xl:gap-5">
 
     <!-- Desktop Left Sidebar: Nav + Mini Calendar + Milestones -->
     <aside class="hidden lg:flex lg:flex-col lg:w-72 xl:w-80 shrink-0 gap-4">
@@ -1651,14 +1811,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           <summary class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer select-none list-none transition">
             <i data-lucide="compass" class="w-4 h-4 text-[#64748B]"></i>
             <span>专项与复试</span>
-            <span class="ml-auto text-[11px] text-slate-400">2项 ▾</span>
+            <span class="ml-auto text-[11px] text-slate-400">1项 ▾</span>
           </summary>
           <div class="pl-3 pr-1 pt-1 pb-1 space-y-0.5">
-            <button data-tab="cet4" type="button" class="tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition">
-              <i data-lucide="headphones" class="w-3.5 h-3.5"></i>
-              <span>英语四级专项</span>
-              <span id="navCetBadge" class="nav-badge ml-auto text-[10px] px-1.5 py-0.5 rounded-full font-semibold tabular-nums">12/12</span>
-            </button>
             <button data-tab="retest" type="button" class="tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition">
               <i data-lucide="cpu" class="w-3.5 h-3.5" style="color:#0891B2"></i>
               <span>复试电路</span>
@@ -2148,25 +2303,6 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           <div id="v66PoolCard" class="hidden"></div>
           <div id="timelineContainer" class="space-y-3"></div>
         </div>
-
-        <div id="v68CetCard" class="v17-card rounded-2xl border p-4 shadow-sm space-y-2.5" style="background:#FFFBEB;border-color:#FDE68A"></div>
-      </section>
-
-      <!-- ==================== TAB: CET4 英语四级专项独立页 ==================== -->
-      <section id="view-cet4" class="view-panel hidden space-y-4">
-        <div id="v69Hero" class="rounded-2xl border p-4 sm:p-5 shadow-sm" style="background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border-color:#FCD34D"></div>
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div id="v69Today" class="rounded-2xl border p-4 shadow-sm" style="background:#FFFBEB;border-color:#FDE68A"></div>
-          <div id="v69Week" class="rounded-2xl border p-4 shadow-sm" style="background:#FFF7ED;border-color:#FED7AA"></div>
-        </div>
-        <div id="v69Stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-        <div id="v69Exams" class="rounded-2xl border p-4 sm:p-5 shadow-sm" style="background:#FEFCE8;border-color:#FDE68A"></div>
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div id="v69Notes" class="rounded-2xl border p-4 shadow-sm" style="background:#F8FAFC;border-color:#E2E8F0"></div>
-          <div id="v69Sprint" class="rounded-2xl border p-4 shadow-sm" style="background:#FFFBEB;border-color:#FDE68A"></div>
-        </div>
-        <div id="v69Flow" class="rounded-2xl border p-4 sm:p-5 shadow-sm" style="background:#F0F9FF;border-color:#BAE6FD"></div>
-        <div id="v69Word" class="rounded-2xl border p-4 sm:p-5 shadow-sm" style="background:#ECFEFF;border-color:#A5F3FC"></div>
       </section>
 
       <!-- ==================== TAB: SUBJECT HUB (科目分区) ==================== -->
@@ -3474,10 +3610,6 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     <button data-tab="subjects" data-subnav="english" type="button" class="mobile-tab-btn flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] text-slate-500">
       <i data-lucide="book-open" class="w-5 h-5 mb-0.5"></i>
       <span>考研英语</span>
-    </button>
-    <button data-tab="cet4" type="button" class="mobile-tab-btn flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] text-slate-500">
-      <i data-lucide="headphones" class="w-5 h-5 mb-0.5"></i>
-      <span>四级</span>
     </button>
     <button data-tab="exam" type="button" class="mobile-tab-btn flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] text-slate-500">
       <i data-lucide="timer" class="w-5 h-5 mb-0.5"></i>
@@ -22309,10 +22441,82 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
 
 
 <script>
-/* v16: panel palettes + fold/search behaviour */
+/* v16/v189: 语义一一对应配色（每个功能块与导航、分科四科严格同色） + fold/search behaviour */
 (function () {
-  var PAL = ["sky","sakura","lime","amber","violet","coral","teal","indigo","gold","rose","mint","plum","steel","lake"];
+  var PAL = ["sky","mint","amber","violet","coral","teal","indigo","gold","rose","lime","plum","lake","sakura","steel"];
   var SEL = '[class*="v15-card-"],.v17-card,div.rounded-2xl.border.shadow-sm:not(.p-2),div.rounded-2xl.border.shadow-xs';
+  function pickSemanticPal(el, host, n) {
+    var id = el.id || "", cls = typeof el.className === "string" ? el.className : "", hid = host ? (host.id || "") : "";
+    // 1. 左侧常驻模块（固定专属暖色，与桔黄背景和谐统一）
+    if (id === "initialSidebarCal") return "gold";
+    if (id === "initialSidebarMilestones") return "rose";
+    // 2. 今日打卡主页（暖杏桔橙/暖金/玫瑰暖色与桔黄背景和谐统一，仅保留顶部倒计时蓝色）
+    if (cls.indexOf("v17c-today") > -1) return "coral";
+    if (id === "liveClockCard" || cls.indexOf("v17c-liveclock") > -1) return "amber";
+    if (id === "notifCard" || cls.indexOf("v17c-notif") > -1) return "gold";
+    if (id === "missedTasksSection" || cls.indexOf("v17c-missed") > -1) return "rose";
+    if (id === "customTaskForm" || cls.indexOf("v17c-customform") > -1) return "amber";
+    if (id.indexOf("v101") > -1 || id.indexOf("status") > -1 || cls.indexOf("v101") > -1) return "amber";
+    // 3. 分科区（与当前选中四科颜色严格一一对应）
+    if (hid === "view-subjects") {
+      var subTheme = document.body.getAttribute("data-subject-theme") || "";
+      if (cls.indexOf("v17c-subbody") > -1 || cls.indexOf("v17c-subhub") > -1 || id === "v70HeatmapCard") {
+        if (subTheme === "math") return "sky";
+        if (subTheme === "signal") return "teal";
+        if (subTheme === "english") return "amber";
+        if (subTheme === "politics") return "violet";
+      }
+      if (el.querySelector && el.querySelector("#v63PageSearch")) return "lake";
+    }
+    // 4. 各功能大页与左栏导航严格一一对应
+    if (hid === "view-review") {
+      if (cls.indexOf("v17c-sr") > -1) return "sky";
+      if (cls.indexOf("v17c-flashcard") > -1) return "violet";
+      if (cls.indexOf("v17c-mistake-import") > -1) return "indigo";
+      if (cls.indexOf("v17c-mistake-quiz") > -1) return "lake";
+      if (cls.indexOf("v17c-review-archive") > -1) return "steel";
+      return "sakura";
+    }
+    if (hid === "view-paperlib") {
+      if (cls.indexOf("v17c-pl-drop") > -1) return "lake";
+      if (cls.indexOf("v17c-pl-list") > -1) return "indigo";
+      return "plum";
+    }
+    if (hid === "view-exam") {
+      if (cls.indexOf("v17c-exam-timer") > -1) return "sky";
+      if (cls.indexOf("v17c-exam-check") > -1) return "amber";
+      if (cls.indexOf("v17c-exam-list") > -1) return "indigo";
+      return "coral";
+    }
+    if (hid === "view-calendar") {
+      if (cls.indexOf("v17c-cal-weekly") > -1) return "sky";
+      if (cls.indexOf("v17c-cal-score") > -1) return "teal";
+      if (cls.indexOf("v17c-cal-compare") > -1) return "rose";
+      if (cls.indexOf("v17c-cal-full") > -1) return "indigo";
+      return "gold";
+    }
+    if (hid === "view-cet4") return "lime";
+    if (hid === "view-retest" || hid === "view-circuitplan") return "lake";
+    if (hid === "view-examday") return "rose";
+    if (hid === "view-plotter") return "teal";
+    if (hid === "view-v100-hub") return ["sky","mint","amber","violet","coral","indigo"][n % 6];
+    // 默认按板块顺序取暖杏/暖金/蜜桃/玫瑰/丁香，适配桔黄背景
+    var fallback = ["amber","gold","rose","coral","sakura","violet"];
+    return fallback[n % fallback.length];
+  }
+  function syncSubjectCardTheme() {
+    var subTheme = document.body.getAttribute("data-subject-theme");
+    if (!subTheme) return;
+    var map = { math: "sky", signal: "teal", english: "amber", politics: "violet" };
+    var targetPal = map[subTheme];
+    if (!targetPal) return;
+    var sec = document.getElementById("view-subjects");
+    if (!sec) return;
+    sec.querySelectorAll(".v17c-subbody.pn, .v17c-subhub.pn, #v70HeatmapCard.pn").forEach(function (el) {
+      PAL.forEach(function (p) { el.classList.remove("pn-" + p); });
+      el.classList.add("pn-" + targetPal);
+    });
+  }
   function paint() {
     var counters = new Map();
     document.querySelectorAll(SEL).forEach(function (el) {
@@ -22321,14 +22525,15 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       if (el.matches(".hidden") || el.className.indexOf("shadow-xl") > -1) return;
       var host = el.closest("section[id],main,[id^=view]") || document.body;
       var n = counters.get(host) || 0; counters.set(host, n + 1);
-      var off = 0, id = host.id || ""; for (var i = 0; i < id.length; i++) off += id.charCodeAt(i);
-      el.classList.add("pn", "pn-" + PAL[(n * 3 + off) % PAL.length]);
+      var palName = pickSemanticPal(el, host, n);
+      el.classList.add("pn", "pn-" + palName);
       if (!el.querySelector(":scope > .pn-fl")) {
         var f1 = document.createElement("i"); f1.className = "pn-fl"; f1.textContent = "✿"; f1.style.right = (14 + (n * 7) % 26) + "px"; f1.style.top = "-6px";
         var f2 = document.createElement("i"); f2.className = "pn-fl"; f2.textContent = "·"; f2.style.left = (30 + (n * 11) % 40) + "px"; f2.style.bottom = "-8px"; f2.style.fontSize = "18px";
         el.appendChild(f1); el.appendChild(f2);
       }
     });
+    syncSubjectCardTheme();
   }
   var t = null;
   var PADRE = /(^|\s)(sm:|md:)?p-(2\.5|3|3\.5|4|5)(\s|$)/, RDRE = /rounded-(xl|2xl)/;
@@ -22362,6 +22567,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
   function init() {
     paint(); paintMini();
     new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(function () { syncSubjectCardTheme(); }).observe(document.body, { attributes: true, attributeFilter: ["data-subject-theme"] });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 

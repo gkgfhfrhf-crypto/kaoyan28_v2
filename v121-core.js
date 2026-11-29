@@ -270,7 +270,8 @@
     "#v122TopCountdownCard {",
     "  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;",
     "  padding: 14px 16px; border-radius: 16px; border: 1.5px solid #BAE6FD; text-align: center;",
-    "  background: linear-gradient(135deg, #F0F9FF 0%, #FFFFFF 60%, #FFFBEB 100%);",
+    "  background: linear-gradient(135deg, rgba(240, 249, 255, 0.86) 0%, rgba(255, 255, 255, 0.82) 58%, rgba(255, 251, 235, 0.86) 100%);",
+    "  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);",
     "  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.08);",
     "}",
     "@media (min-width: 768px) {",
@@ -1084,6 +1085,112 @@
     });
   }
 
+  // ==================== v189: Global Sky-Blue & Subject-Synced Drifting Dust Particles ====================
+  var globalSkyEng = null;
+  function mountGlobalSkyParticles() {
+    if (document.getElementById("v189GlobalParticles")) return;
+    var canvas = document.createElement("canvas");
+    canvas.id = "v189GlobalParticles";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.insertBefore(canvas, document.body.firstChild);
+    var ctx = canvas.getContext("2d");
+    var W = window.innerWidth || 1440, H = window.innerHeight || 900;
+    var pts = [];
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = Math.max(320, window.innerWidth || 1440);
+      H = Math.max(320, window.innerHeight || 900);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var want = W < 640 ? 95 : 190;
+      while (pts.length < want) {
+        var ang = Math.random() * Math.PI * 2;
+        var spd = 0.04 + Math.random() * 0.18;
+        pts.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 0.65 + Math.random() * 1.9,
+          ph: Math.random() * Math.PI * 2,
+          fadeSpd: 0.25 + Math.random() * 0.75,
+          sway: 0.2 + Math.random() * 0.6,
+          swayAmp: 0.05 + Math.random() * 0.13,
+          tone: Math.random(),
+          soft: Math.random() > 0.72
+        });
+      }
+      if (pts.length > want) pts.length = want;
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+    globalSkyEng = {
+      draw: function (t) {
+        // Pause global page particles when a fullscreen overlay is covering the screen
+        var fs1 = document.getElementById("v122FsOverlay");
+        var fs2 = document.getElementById("v173TimerFsOverlay");
+        if ((fs1 && !fs1.classList.contains("hidden")) || (fs2 && !fs2.classList.contains("hidden"))) return;
+
+        var isDark = document.documentElement.classList.contains("dark-mode") || document.documentElement.classList.contains("dark");
+        var sub = document.body.getAttribute("data-subject-theme") || "";
+        ctx.clearRect(0, 0, W, H);
+
+        var c1, c2, c3, haloCol;
+        if (sub === "signal") {
+          c1 = isDark ? "rgb(204,251,241)" : "rgb(94,234,212)";
+          c2 = isDark ? "rgb(45,212,191)" : "rgb(20,184,166)";
+          c3 = isDark ? "rgb(13,148,136)" : "rgb(13,148,136)";
+          haloCol = isDark ? "rgba(45,212,191," : "rgba(45,212,191,";
+        } else if (sub === "english") {
+          c1 = isDark ? "rgb(254,243,199)" : "rgb(252,211,77)";
+          c2 = isDark ? "rgb(251,191,36)" : "rgb(245,158,11)";
+          c3 = isDark ? "rgb(217,119,6)" : "rgb(217,119,6)";
+          haloCol = isDark ? "rgba(251,191,36," : "rgba(245,158,11,";
+        } else if (sub === "politics") {
+          c1 = isDark ? "rgb(237,233,254)" : "rgb(196,181,253)";
+          c2 = isDark ? "rgb(192,132,252)" : "rgb(139,92,246)";
+          c3 = isDark ? "rgb(124,58,237)" : "rgb(109,40,217)";
+          haloCol = isDark ? "rgba(192,132,252," : "rgba(139,92,246,";
+        } else {
+          // Exact topbar-style warm golden/tangerine stardust matching the warm canvas
+          c1 = isDark ? "rgb(186,230,253)" : "rgb(245,158,11)";
+          c2 = isDark ? "rgb(56,189,248)" : "rgb(217,119,6)";
+          c3 = isDark ? "rgb(37,99,235)" : "rgb(251,146,60)";
+          haloCol = isDark ? "rgba(56,189,248," : "rgba(245,158,11,";
+        }
+
+        for (var i = 0; i < pts.length; i++) {
+          var p = pts[i];
+          p.x += (p.vx + Math.sin(t * p.sway + p.ph) * p.swayAmp) * 1.85;
+          p.y += (p.vy + Math.cos(t * p.sway * 0.8 + p.ph) * p.swayAmp) * 1.85;
+          if (p.x < -10) p.x = W + 10;
+          if (p.x > W + 10) p.x = -10;
+          if (p.y < -10) p.y = H + 10;
+          if (p.y > H + 10) p.y = -10;
+
+          var twk = 0.5 + 0.5 * Math.sin(t * (p.fadeSpd * 2.2) + p.ph);
+          if (p.soft) {
+            var gr = p.r * 2.4;
+            var dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
+            dg.addColorStop(0, haloCol + ((isDark ? 0.36 : 0.42) * twk).toFixed(3) + ")");
+            dg.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = dg;
+            ctx.beginPath(); ctx.arc(p.x, p.y, gr, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.globalAlpha = isDark ? (0.20 + 0.52 * twk) : (0.22 + 0.52 * twk);
+            ctx.fillStyle = p.tone < 0.35 ? c1 : (p.tone < 0.72 ? c2 : c3);
+            var pd = p.r * 1.9;
+            ctx.fillRect(p.x - p.r, p.y - p.r, pd, pd);
+          }
+        }
+      }
+    };
+  }
+
   // v144/v147: Single shared 24fps loop — pauses in background tab or power-save mode
   var lastAnimMs = 0;
   function animLoop(ms) {
@@ -1093,6 +1200,7 @@
     lastAnimMs = ms;
     var tSec = ms / 1000;
     if (topbarEng) topbarEng.draw(tSec);
+    if (globalSkyEng) globalSkyEng.draw(tSec);
     for (var b = 0; b < fsBgEngines.length; b++) fsBgEngines[b].draw(tSec);
     for (var i = activeInstances.length - 1; i >= 0; i--) {
       var item = activeInstances[i];
@@ -1492,6 +1600,7 @@
 
 
   function start() {
+    mountGlobalSkyParticles();
     var homeFs = document.getElementById("v122FsOverlay");
     if (homeFs) mountFsBgParticles(homeFs);
     tickHourglasses();
