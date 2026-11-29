@@ -1,5 +1,5 @@
 /* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v199";
+const APP_CACHE = "kaoyan28-app-v200";
 const STATIC_CACHE = "kaoyan28-static-v10";
 
 // 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
