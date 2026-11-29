@@ -202,7 +202,8 @@
       transform: translateZ(0); will-change: transform;
     }
     html.v147-particles-off #v189GlobalParticles { display: none !important; }
-    body > *:not(#v189GlobalParticles):not(#v122FsOverlay):not(#v173TimerFsOverlay):not(.fixed) { position: relative; z-index: 1; }
+    body > *:not(#v189GlobalParticles):not(#v122FsOverlay):not(#v173TimerFsOverlay):not(.fixed):not(header) { position: relative; z-index: 1; }
+    body > header.sticky { z-index: 45 !important; }
     #initialSidebarNav, #v93CircuitNav {
       background: rgba(255, 255, 255, 0.86) !important;
       backdrop-filter: blur(12px) !important;
