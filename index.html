@@ -5751,7 +5751,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" data-action="quick-start" data-task-id="${task.id}" data-range="${escapeHtml(task.time_range)}" data-subject-label="${escapeHtml(task.subject)}"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition border hover:opacity-80" style="background:#E0F2FE;color:#0369A1;border-color:#7DD3FC">▶ 一键开始计时</button>
-                  <button type="button" onclick="window.__v192OpenTaskGuidePdf && window.__v192OpenTaskGuidePdf('${escapeHtml(dayObj.date)}','${escapeHtml(task.id)}')"
+                  <button type="button" onclick="window.__v192OpenTaskGuidePdf && window.__v192OpenTaskGuidePdf('${escapeHtml(rec.date)}','${escapeHtml(task.id)}')"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition border hover:opacity-80" style="background:#FEF7D6;color:#786010;border-color:#E8D174">📄 今日学习指南 PDF</button>
                 </div>
 
