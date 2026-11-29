@@ -22236,13 +22236,21 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       }
       const ctAct = ((appState.customTasks || {})[getRealTodayIso()] || []).map(ct => { const r = v29ParseRange(ct.timeRange); return r && !ct.done ? { ct, s: r.s, e: r.e } : null; }).filter(Boolean).find(x => nowMin >= x.s && nowMin < x.e);
       if (!actOv && ctAct) box.innerHTML += `<div class="mt-1.5 text-[11px] font-semibold tabular-nums" style="color:#0369A1">临时任务进行中 · ${escapeHtml(ctAct.ct.title)} · 距结束 ${fmtDur(Math.round((ctAct.e - nowMin) * 60))}</div>`;
-      list.innerHTML = slots.map(x => {
+      const slotRenderKey = getRealTodayIso() + "|" + slots.map(x => {
         const st = nowMin >= x.e ? "past" : (nowMin >= x.s ? "cur" : "next");
         const pz = st === "cur" && cflT.some(c => c.taskId === x.t.id && nowMin >= c.os && nowMin < c.oe);
-        const wrap = pz ? "border:1px solid #FCD34D;background:#FFFBEB;" : st === "cur" ? "border:1px solid #38BDF8;background:#F0F9FF;" : st === "past" ? "border:1px solid #E2E8F0;background:#F8FAFC;opacity:.65;" : "border:1px solid #E2E8F0;background:#FFFFFF;";
-        const mark = pz ? "⏸" : st === "past" ? "✓" : st === "cur" ? "▶" : "·";
-        return `<div class="px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[11px]" style="${wrap}"><span class="font-bold tabular-nums" style="color:#0284C7">${mark}</span><span class="tabular-nums text-slate-500">${escapeHtml(x.t.time_range)}</span><span class="font-semibold text-slate-700 truncate">${escapeHtml(x.t.subject)}</span><span class="text-slate-400 truncate hidden sm:inline">${escapeHtml(x.t.title || "")}</span></div>`;
-      }).join("");
+        return x.t.id + ":" + x.t.time_range + ":" + st + ":" + (pz ? 1 : 0);
+      }).join(",");
+      if (list.dataset.v199Key !== slotRenderKey) {
+        list.dataset.v199Key = slotRenderKey;
+        list.innerHTML = slots.map(x => {
+          const st = nowMin >= x.e ? "past" : (nowMin >= x.s ? "cur" : "next");
+          const pz = st === "cur" && cflT.some(c => c.taskId === x.t.id && nowMin >= c.os && nowMin < c.oe);
+          const wrap = pz ? "border:1px solid #FCD34D;background:#FFFBEB;" : st === "cur" ? "border:1px solid #38BDF8;background:#F0F9FF;" : st === "past" ? "border:1px solid #E2E8F0;background:#F8FAFC;opacity:.65;" : "border:1px solid #E2E8F0;background:#FFFFFF;";
+          const mark = pz ? "⏸" : st === "past" ? "✓" : st === "cur" ? "▶" : "·";
+          return `<div class="px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[11px]" style="${wrap}"><span class="font-bold tabular-nums" style="color:#0284C7">${mark}</span><span class="tabular-nums text-slate-500">${escapeHtml(x.t.time_range)}</span><span class="font-semibold text-slate-700 truncate">${escapeHtml(x.t.subject)}</span><span class="text-slate-400 truncate hidden sm:inline">${escapeHtml(x.t.title || "")}</span></div>`;
+        }).join("");
+      }
     }
 
     function bindV93Events() {
