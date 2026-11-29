@@ -22363,11 +22363,17 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       }
       if (window.__v152RefreshIcons) window.__v152RefreshIcons(); else if (window.lucide) lucide.createIcons();
       let _lastTodayRefresh = Date.now();
+      let _lastTodayDate = getRealTodayIso();
       setInterval(() => {
         if (document.hidden) return;
-        if (appState.activeTab === "today" && appState.selectedDate === getRealTodayIso()) {
-          _lastTodayRefresh = Date.now();
-          renderTodayView();
+        const curDate = getRealTodayIso();
+        // v196: 仅在跨零点日期变化时重建今日视图，避免每60秒重绘DOM导致页面抽搐抖动（实时倒计时已由liveTick每秒平滑更新）
+        if (curDate !== _lastTodayDate) {
+          _lastTodayDate = curDate;
+          if (appState.activeTab === "today") {
+            _lastTodayRefresh = Date.now();
+            renderTodayView();
+          }
         }
       }, 60000);
       document.addEventListener("visibilitychange", () => {
