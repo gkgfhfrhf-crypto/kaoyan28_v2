@@ -194,10 +194,12 @@
     html.dark-mode body[data-paperlib-theme="english"], html.dark body[data-paperlib-theme="english"] { background-color: #1F170B !important; }
     html.dark-mode body[data-paperlib-theme="politics"], html.dark body[data-paperlib-theme="politics"] { background-color: #19112B !important; }
 
-    /* Global subtle drifting particles layer behind translucent frosted cards */
+    /* Global subtle drifting particles layer (GPU-isolated to prevent any vertical jitter) */
+    html { overflow-y: scroll; }
     #v189GlobalParticles {
       position: fixed; inset: 0; width: 100%; height: 100%;
       pointer-events: none; z-index: 0; display: block;
+      transform: translateZ(0); will-change: transform;
     }
     html.v147-particles-off #v189GlobalParticles { display: none !important; }
     body > *:not(#v189GlobalParticles):not(#v122FsOverlay):not(#v173TimerFsOverlay):not(.fixed) { position: relative; z-index: 1; }
@@ -437,7 +439,7 @@
     html.dark-mode .pn-gold,html.dark .pn-gold{--pn-bg:rgba(41,37,12,0.76);--pn-bd:#A16207;--pn-ttl:#FDE047;--pn-in:rgba(27,24,7,0.82);}
     .pn-rose{--pn-bg:rgba(255,226,232,0.76);--pn-bd:#FDA4AF;--pn-ttl:#BE123C;--pn-in:rgba(255,244,246,0.84);}
     html.dark-mode .pn-rose,html.dark .pn-rose{--pn-bg:rgba(43,17,24,0.76);--pn-bd:#9F1239;--pn-ttl:#FDA4AF;--pn-in:rgba(30,11,16,0.82);}
-    html .pn.pn{background:var(--pn-bg)!important;border-color:var(--pn-bd)!important;background-image:none!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+    html .pn.pn{background:var(--pn-bg)!important;border-color:var(--pn-bd)!important;background-image:none!important}
     html .pn.pn :is(h1,h2,h3,h4,.pn-t,label[class*="text-[#"],label.font-bold){color:var(--pn-ttl)!important}
     html .pn.pn :is(textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color])){background-color:var(--pn-in)!important;border-color:var(--pn-bd)!important}
     html .pn.pn .bg-white:not(.pn){background-color:var(--pn-in)!important}
@@ -5746,9 +5748,11 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
                 ${splitSegmentsHtml}
                 ${examExtraHtml}
                 ${leisureHtml}
-                <div class="mt-2">
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" data-action="quick-start" data-task-id="${task.id}" data-range="${escapeHtml(task.time_range)}" data-subject-label="${escapeHtml(task.subject)}"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition border hover:opacity-80" style="background:#E0F2FE;color:#0369A1;border-color:#7DD3FC">▶ 一键开始计时</button>
+                  <button type="button" onclick="window.__v192OpenTaskGuidePdf && window.__v192OpenTaskGuidePdf('${escapeHtml(dayObj.date)}','${escapeHtml(task.id)}')"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition border hover:opacity-80" style="background:#FEF7D6;color:#786010;border-color:#E8D174">📄 今日学习指南 PDF</button>
                 </div>
 
                 <!-- Actual Hours & Personal Note Inline Controls -->
@@ -23306,5 +23310,141 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     }
   })();
   </script>
+<script>
+/* v192: 每日四科学习指南 PDF 生成器（实时同步 SCHEDULE_DATA + 词库/知识点 + 一键打印存PDF） */
+(function () {
+  if (window.__v192GuideInit) return;
+  window.__v192GuideInit = true;
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function pickDailyVocab(dateStr, count) {
+    var list = (typeof V95_VOCAB_DATA !== "undefined" && Array.isArray(V95_VOCAB_DATA)) ? V95_VOCAB_DATA
+      : ((typeof VOCAB_DATA !== "undefined" && Array.isArray(VOCAB_DATA)) ? VOCAB_DATA : []);
+    if (!list.length) return [];
+    var seed = 0;
+    for (var i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) % 100000;
+    var start = (seed * 17) % Math.max(1, list.length - count);
+    return list.slice(start, start + count);
+  }
+
+  function buildSubjectSteps(sub, task) {
+    var s = String(sub || "");
+    if (s.indexOf("数学") > -1) {
+      return [
+        "1. 【看什么】对照讲义/笔记定位本节核心定义、定理条件与常见题型模板（" + esc(task.title) + "）。",
+        "2. 【怎么学】先独立遮住答案手算例题，卡壳超过 5 分钟再看解析，用红笔标出卡壳的变形/公式步骤。",
+        "3. 【怎么练】完成配套习题或严选题对应题号，确保每道题写出完整推导过程，不跳步。",
+        "4. 【怎么收尾】将今日错题拍照/编号录入「错题减法库」，睡前花 5 分钟闭眼回忆今日核心公式。"
+      ];
+    }
+    if (s.indexOf("信号") > -1 || s.indexOf("844") > -1) {
+      return [
+        "1. 【看什么】打开西大844讲义对应页码，精读本节物理意义、变换性质与收敛域（" + esc(task.title) + "）。",
+        "2. 【怎么学】对照讲义手算全部随堂例题，重点规范西大844答题步骤（画图、标坐标轴、写收敛域）。",
+        "3. 【怎么练】把本节涉及的傅里叶/拉氏/Z变换性质默写一遍，做 2–3 道对应专题母题巩固。",
+        "4. 【怎么收尾】在分科区点亮对应专题掌握度，把易错符号或边界条件记入错题本。"
+      ];
+    }
+    if (s.indexOf("英语") > -1) {
+      return [
+        "1. 【单词怎么背】先用 25 分钟快刷下方今日核心高频词（看英文想中文，遮住释义二轮过筛，生词标星入词库）。",
+        "2. 【长难句/阅读怎么做】按「找谓语 → 划从句/非谓语 → 提主干 → 顺译修饰」四步拆解今日长难句与真题段落。",
+        "3. 【作文/输出怎么练】整理今日高频表达与句型积木，手写 3–5 句仿写并朗读 2 遍加深语感。",
+        "4. 【怎么收尾】复盘今日生词本与阅读错因（定位偏差 / 偷换概念 / 熟词僻义），巩固记忆。"
+      ];
+    }
+    return [
+      "1. 【看什么】通读今日政治核心考点框架，用荧光笔标出马原/史纲/毛中特高频关键词（" + esc(task.title) + "）。",
+      "2. 【怎么学】理解逻辑主线而非死记硬背，重点区分易混概念与时间节点。",
+      "3. 【怎么练】刷对应章节 1000 题/选择题，逐题核对干扰项错误原因。",
+      "4. 【怎么收尾】将错题对应考点回标到讲义，整理 3 条今日必背金句。"
+    ];
+  }
+
+  window.__v192OpenTaskGuidePdf = function (dateStr, taskId) {
+    if (typeof SCHEDULE_DATA === "undefined") return;
+    var dayObj = SCHEDULE_DATA.find(function (d) { return d.date === dateStr; });
+    if (!dayObj) return;
+    var task = (dayObj.tasks || []).find(function (t) { return t.id === taskId; });
+    if (!task) return;
+
+    var steps = buildSubjectSteps(task.subject, task);
+    var extraHtml = "";
+    if (String(task.subject || "").indexOf("英语") > -1 && !task.is_exam) {
+      var words = pickDailyVocab(dateStr, 20);
+      if (words.length) {
+        var rows = words.map(function (w, idx) {
+          var word = Array.isArray(w) ? w[0] : (w.word || "");
+          var ph = Array.isArray(w) ? (w[1] || "") : (w.phonetic || "");
+          var mean = Array.isArray(w) ? (w[2] || "") : (w.meaning || w.cn || "");
+          return '<tr><td style="padding:5px 8px;border:1px solid #E5D5C0;font-weight:700;color:#7C3F12">' + (idx + 1) + '. ' + esc(word) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#64748B;font-size:12px">' + esc(ph) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#334155">' + esc(mean) + '</td></tr>';
+        }).join("");
+        extraHtml = '<div style="margin-top:16px"><h3 style="font-size:14px;font-weight:800;color:#7C3F12;margin:0 0 8px">📖 今日必背 20 个核心高频词（自动从 5500 词库同步）</h3><table style="width:100%;border-collapse:collapse;font-size:12.5px">' + rows + '</table></div>';
+      }
+    }
+
+    var guideHtml =
+      '<div style="font-family:\'PingFang SC\',\'Microsoft YaHei\',sans-serif;color:#1E293B;line-height:1.65;padding:12px 16px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #E5985B;padding-bottom:10px;margin-bottom:14px">' +
+          '<div>' +
+            '<div style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:0.06em">28考研每日学习指南 · 实时同步版</div>' +
+            '<h2 style="font-size:20px;font-weight:800;color:#0F172A;margin:4px 0 0">' + esc(task.subject) + ' · ' + esc(task.title) + '</h2>' +
+          '</div>' +
+          '<div style="text-align:right;font-size:12px;color:#64748B">' +
+            '<div><b>' + esc(dayObj.date) + ' ' + esc(dayObj.weekday || "") + '</b></div>' +
+            '<div>时段：' + esc(task.time_range || "灵活安排") + '（' + esc(task.duration || "") + '）</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="background:#FFF8EE;border:1px solid #E8C396;border-radius:10px;padding:12px 14px;margin-bottom:14px">' +
+          '<div style="font-size:12px;font-weight:800;color:#7C3F12;margin-bottom:4px">🎯 今日核心任务与知识点目标</div>' +
+          '<div style="font-size:13.5px;color:#334155">' + esc(task.detail || task.title) + '</div>' +
+        '</div>' +
+        '<div style="background:#FAF7F2;border:1px solid #E2D6C5;border-radius:10px;padding:12px 14px">' +
+          '<div style="font-size:12px;font-weight:800;color:#5C3A21;margin-bottom:8px">✅ 标准执行步骤（看什么 · 怎么学 · 怎么练 · 怎么收尾）</div>' +
+          steps.map(function (st) { return '<div style="font-size:13px;margin-bottom:6px;color:#1E293B">' + st + '</div>'; }).join("") +
+        '</div>' +
+        extraHtml +
+      '</div>';
+
+    var old = document.getElementById("v192GuideModal");
+    if (old) old.remove();
+    var modal = document.createElement("div");
+    modal.id = "v192GuideModal";
+    modal.className = "fixed inset-0 z-[90] flex items-center justify-center p-4";
+    modal.style.background = "rgba(15, 23, 42, 0.55)";
+    modal.innerHTML =
+      '<div style="background:#FFFFFF;border-radius:18px;max-width:780px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.28);border:1.5px solid #E8C396">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#FFF4E4;border-bottom:1px solid #E8C396">' +
+          '<span style="font-size:14px;font-weight:800;color:#7C3F12">📄 今日学习指南 PDF（A4 排版）</span>' +
+          '<div style="display:flex;gap:8px">' +
+            '<button type="button" id="v192BtnPrintPdf" style="padding:6px 14px;border-radius:9px;background:#FFE4CC;border:1.5px solid #E5985B;color:#7C3F12;font-size:12px;font-weight:800;cursor:pointer">🖨️ 导出 / 打印 PDF</button>' +
+            '<button type="button" id="v192BtnCloseGuide" style="padding:6px 12px;border-radius:9px;background:#F1F5F9;border:1px solid #CBD5E1;color:#475569;font-size:12px;font-weight:700;cursor:pointer">关闭</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="overflow-y:auto;padding:10px 14px;flex:1">' + guideHtml + '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    document.getElementById("v192BtnCloseGuide").onclick = function () { modal.remove(); };
+    modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
+    document.getElementById("v192BtnPrintPdf").onclick = function () {
+      var pa = document.getElementById("v62PrintArea");
+      if (pa) {
+        pa.innerHTML = guideHtml;
+        document.body.classList.add("v62-printing");
+        window.print();
+        setTimeout(function () { document.body.classList.remove("v62-printing"); }, 300);
+      } else {
+        window.print();
+      }
+    };
+  };
+})();
+</script>
 </body>
 </html>
