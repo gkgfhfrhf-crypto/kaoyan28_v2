@@ -1,5 +1,5 @@
 /* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v202";
+const APP_CACHE = "kaoyan28-app-v203";
 const STATIC_CACHE = "kaoyan28-static-v10";
 
 // 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
@@ -45,32 +45,28 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.open(targetCacheName).then(async (cache) => {
-      // 1. 页面导航 (index.html)：0ms 缓存秒开 + 后台静默比对更新并通知页面自动刷新
+      // 1. 页面导航 (index.html)：网络优先（3.5s超时自动回退离线缓存），确保手机/平板/电脑点一次刷新即刻生效最新版，断网仍秒开
       if (isNav) {
         const navHit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html"));
-        if (navHit) {
-          event.waitUntil(
-            fetch(req, { cache: "no-cache" }).then(async (res) => {
-              if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
-                const oldTag = navHit.headers.get("etag") || navHit.headers.get("last-modified") || navHit.headers.get("content-length") || "";
-                const newTag = res.headers.get("etag") || res.headers.get("last-modified") || res.headers.get("content-length") || "";
-                await cache.put("./index.html", res.clone()).catch(() => {});
-                if (oldTag && newTag && oldTag !== newTag) {
-                  await notifyAppUpdated();
-                }
-              }
-            }).catch(() => {})
-          );
-          return navHit;
-        }
         try {
-          const net = await fetch(req);
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 3500) : null;
+          const net = await fetch(req, Object.assign({ cache: "no-cache" }, ctrl ? { signal: ctrl.signal } : {}));
+          if (timer) clearTimeout(timer);
           if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
-            cache.put("./index.html", net.clone()).catch(() => {});
+            await cache.put("./index.html", net.clone()).catch(() => {});
+            return net;
           }
-          return net;
+        } catch (_) {}
+        if (navHit) return navHit;
+        try {
+          const net2 = await fetch(req);
+          if (net2 && net2.status === 200 && (net2.type === "basic" || net2.type === "cors")) {
+            cache.put("./index.html", net2.clone()).catch(() => {});
+          }
+          return net2;
         } catch (e) {
-          return (await cache.match("./index.html")) || Response.error();
+          return Response.error();
         }
       }
 

@@ -2728,7 +2728,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           <div class="flex flex-wrap items-center gap-1.5" id="examPhaseFilterBtns">
             <span class="text-[11px] font-semibold text-slate-400 mr-0.5">阶段：</span>
             <button type="button" data-phase="r1" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0369A1] text-white">一轮基础</button>
-            <button type="button" data-phase="r2" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">二轮强化</button>
+            <button type="button" data-phase="r1b" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">二轮基础</button>
+            <button type="button" data-phase="r2" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">强化一/二轮</button>
+            <button type="button" data-phase="r3a" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">真题三轮</button>
             <button type="button" data-phase="r3" class="exam-phase-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">冲刺模考</button>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6475,11 +6477,13 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       const phaseFlt = usePhase ? (window._v107ExamPhase || "r1") : "all";
       const phaseFiltered = phaseFlt === "all" ? items : items.filter(({ day }) => {
         const ph = String((day && day.phase) || "");
-        if (phaseFlt === "r1") return ph.includes("一轮") || ph.includes("基础");
-        if (phaseFlt === "r2") return ph.includes("二轮") || ph.includes("强化") || ph.includes("真题");
         if (phaseFlt === "ext") return ph.includes("早年");
         if (ph.includes("早年")) return false;
-        if (phaseFlt === "r3") return ph.includes("冲刺") || ph.includes("模拟") || ph.includes("押题") || ph.includes("三轮");
+        if (phaseFlt === "r1") return ph.includes("一轮基础");
+        if (phaseFlt === "r1b") return ph.includes("二轮基础");
+        if (phaseFlt === "r2") return ph.includes("强化");
+        if (phaseFlt === "r3a") return ph.includes("真题");
+        if (phaseFlt === "r3") return ph.includes("冲刺") || ph.includes("模拟") || ph.includes("押题");
         return true;
       });
       const exQ = ((document.getElementById("examListSearchInput") || {}).value || "").trim().toLowerCase();
@@ -20158,6 +20162,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       if (!("serviceWorker" in navigator)) return;
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+        try { reg.update().catch(() => {}); } catch (_) {}
         let refreshing = false;
         let pendingAutoReload = false;
         const isBusyStudying = () => {
