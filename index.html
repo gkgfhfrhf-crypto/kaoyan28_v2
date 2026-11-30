@@ -3782,7 +3782,8 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         <div>
           <label for="syncTokenInput" class="block text-xs font-semibold text-slate-700 mb-1">1. GitHub Token（仅勾选 gist 权限即可）</label>
           <div class="flex gap-1.5">
-            <input id="syncTokenInput" type="password" placeholder="粘贴 ghp_... 开头的个人令牌"
+            <input id="syncTokenInput" type="password" placeholder="粘贴 ghp_... 或 github_pat_... 个人令牌"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#78350F]/20" />
             <button id="btnToggleTokenVis" type="button" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-600 hover:bg-slate-50">显示</button>
           </div>
@@ -3791,7 +3792,8 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         <div>
           <label for="syncGistIdInput" class="block text-xs font-semibold text-slate-700 mb-1">2. 云端存档 ID（首次上传留空，系统会自动生成）</label>
           <div class="flex gap-1.5">
-            <input id="syncGistIdInput" type="text" placeholder="首次上传自动生成；第二台设备填入同一个 ID"
+            <input id="syncGistIdInput" type="text" placeholder="首次上传自动生成；支持直接粘贴完整 Gist 链接"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#78350F]/20" />
             <button id="btnCopyGistId" type="button" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-600 hover:bg-slate-50">复制ID</button>
           </div>
@@ -3801,19 +3803,22 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           <input id="syncAutoCheck" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#78350F] focus:ring-[#78350F]" />
           <div class="text-xs">
             <div class="font-semibold text-slate-800">开启自动云同步（推荐）</div>
-            <div class="text-slate-500 mt-0.5">每次打卡、录分或写复盘后自动静默上传；打开网页时若云端较新则自动拉取。</div>
+            <div class="text-slate-500 mt-0.5">每次打卡、录分或写复盘后自动静默上传；打开网页或平板切回前台时若云端较新则自动拉取。</div>
           </div>
         </label>
       </div>
 
-      <div id="syncErrorBox" class="hidden text-xs text-[#B91C1C] bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+      <div id="syncErrorBox" class="hidden text-xs text-[#B91C1C] bg-red-50 border border-red-200 rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed"></div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button id="btnSyncPush" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#78350F] hover:bg-[#92400E] text-white text-xs sm:text-sm font-semibold transition">
-          <i data-lucide="cloud-upload" class="w-4 h-4"></i> 一键上传到云端
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button id="btnSyncPush" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#78350F] hover:bg-[#92400E] text-white text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="cloud-upload" class="w-4 h-4"></i> 一键上传
         </button>
-        <button id="btnSyncPull" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0891B2] hover:bg-cyan-800 text-white text-xs sm:text-sm font-semibold transition">
-          <i data-lucide="cloud-download" class="w-4 h-4"></i> 从云端拉取同步
+        <button id="btnSyncPull" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#0891B2] hover:bg-cyan-800 text-white text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="cloud-download" class="w-4 h-4"></i> 云端拉取
+        </button>
+        <button id="btnSyncTest" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="activity" class="w-4 h-4"></i> 诊断连接
         </button>
       </div>
 
@@ -14176,7 +14181,39 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       openExportModal();
     }
 
-    // ==================== CLOUD SYNC (GITHUB SECRET GIST) ====================
+    // ==================== CLOUD SYNC (GITHUB SECRET GIST · v201 平板 Edge 深度兼容加固) ====================
+    window.__kaoyanSyncInFlight = false;
+    let _syncPendingPush = false;
+    let _lastCloudPullTryAt = 0;
+
+    function sanitizeSyncToken(raw) {
+      let s = String(raw || "")
+        .replace(/[\u200B-\u200D\uFEFF\u00A0\u3000\r\n\t]/g, "")
+        .trim();
+      s = s.replace(/^(?:Bearer|token)\s+/i, "").trim();
+      return s;
+    }
+
+    function sanitizeGistId(raw) {
+      let s = String(raw || "")
+        .replace(/[\u200B-\u200D\uFEFF\u00A0\u3000\r\n\t]/g, "")
+        .trim();
+      if (!s) return "";
+      const urlMatch = s.match(/gist\.github\.com\/(?:[^\/\s#?]+\/)?([a-fA-F0-9]{16,64})/);
+      if (urlMatch) return urlMatch[1];
+      const apiMatch = s.match(/api\.github\.com\/gists\/([a-fA-F0-9]{16,64})/);
+      if (apiMatch) return apiMatch[1];
+      return s.replace(/^\/+|\/+$/g, "");
+    }
+
+    function validateSyncTokenAscii(token) {
+      if (!token) return "请先填入 GitHub Token（需勾选 gist 权限）。";
+      if (/[^\x21-\x7E]/.test(token)) {
+        return "Token 中包含非法空格、中文或不可见字符，请重新在 GitHub 复制纯英文数字令牌（ghp_... 或 github_pat_...）。";
+      }
+      return "";
+    }
+
     function setSyncIndicator(status, message) {
       const dot = document.getElementById("syncHeaderDot");
       const statusText = document.getElementById("syncStatusText");
@@ -14198,26 +14235,38 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       }
     }
 
-    function showSyncError(msg) {
+    function showSyncError(msg, isSuccess = false) {
       const box = document.getElementById("syncErrorBox");
       if (!box) return;
       if (!msg) {
         box.classList.add("hidden");
         box.textContent = "";
       } else {
+        box.className = isSuccess
+          ? "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed"
+          : "text-xs text-[#B91C1C] bg-red-50 border border-red-200 rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed";
         box.textContent = msg;
         box.classList.remove("hidden");
       }
     }
 
     function readSyncModalInputs() {
-      syncConfig.token = (document.getElementById("syncTokenInput").value || "").trim();
-      syncConfig.gistId = (document.getElementById("syncGistIdInput").value || "").trim();
-      syncConfig.autoSync = Boolean(document.getElementById("syncAutoCheck").checked);
+      const tokEl = document.getElementById("syncTokenInput");
+      const idEl = document.getElementById("syncGistIdInput");
+      const autoEl = document.getElementById("syncAutoCheck");
+      const cleanToken = sanitizeSyncToken(tokEl ? tokEl.value : syncConfig.token);
+      const cleanGistId = sanitizeGistId(idEl ? idEl.value : syncConfig.gistId);
+      syncConfig.token = cleanToken;
+      syncConfig.gistId = cleanGistId;
+      syncConfig.autoSync = Boolean(autoEl ? autoEl.checked : syncConfig.autoSync);
+      if (tokEl && tokEl.value !== cleanToken) tokEl.value = cleanToken;
+      if (idEl && idEl.value !== cleanGistId) idEl.value = cleanGistId;
       saveSyncConfig();
     }
 
     function populateSyncModal() {
+      syncConfig.token = sanitizeSyncToken(syncConfig.token);
+      syncConfig.gistId = sanitizeGistId(syncConfig.gistId);
       document.getElementById("syncTokenInput").value = syncConfig.token;
       document.getElementById("syncGistIdInput").value = syncConfig.gistId;
       document.getElementById("syncAutoCheck").checked = syncConfig.autoSync;
@@ -14237,19 +14286,162 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       }, 2200);
     }
 
-    async function pushToCloud(silent = false) {
-      if (!silent) readSyncModalInputs();
+    async function cloudFetchWithRetry(url, options, timeoutMs = 18000, retries = 1) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new Error("当前平板/设备处于离线状态，请连接 Wi-Fi 或移动网络后重试。");
+      }
+      let lastErr = null;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        let controller = null;
+        let timer = null;
+        try {
+          if (typeof AbortController !== "undefined") {
+            controller = new AbortController();
+            timer = setTimeout(() => {
+              try { controller.abort(); } catch (_) {}
+            }, timeoutMs);
+          }
+          const resp = await fetch(url, Object.assign({
+            cache: "no-store",
+            mode: "cors",
+            credentials: "omit"
+          }, options, controller ? { signal: controller.signal } : {}));
+          if (timer) clearTimeout(timer);
+          return resp;
+        } catch (err) {
+          if (timer) clearTimeout(timer);
+          lastErr = err;
+          const isAbort = err && err.name === "AbortError";
+          if (attempt < retries) {
+            await new Promise(r => setTimeout(r, isAbort ? 600 : 900));
+            continue;
+          }
+        }
+      }
+      if (lastErr && lastErr.name === "AbortError") {
+        throw new Error("连接 GitHub 云端超时（18秒）。国内直连 api.github.com 可能受网络波动影响，请切换网络或开启网络加速后重试。");
+      }
+      const rawMsg = String((lastErr && lastErr.message) || "");
+      if (/ISO-8859-1|Invalid value|headers/i.test(rawMsg)) {
+        throw new Error("Token 含有特殊不可见字符导致浏览器拒绝发送，请清空 Token 输入框后重新粘贴纯英文令牌。");
+      }
+      throw new Error("无法连接 GitHub API（api.github.com）。平板 Edge 请检查：① 当前网络是否能直连 GitHub；② Edge 隐私设置中的「跟踪防护」建议设为「平衡」而非「严格」；③ 请勿在无痕/隐私模式下拦截跨域请求。");
+    }
+
+    async function formatGithubHttpError(resp, actionLabel) {
+      let detail = "";
+      try {
+        const j = await resp.json();
+        if (j && j.message) detail = String(j.message);
+      } catch (_) {}
+      const scopes = (resp.headers && resp.headers.get && resp.headers.get("x-oauth-scopes")) || "";
+      if (resp.status === 401) {
+        return `HTTP 401（Token 无效或已过期）：请重新生成 GitHub Token（classic）并勾选 gist 权限。${detail ? " [" + detail + "]" : ""}`;
+      }
+      if (resp.status === 403) {
+        if (/rate limit/i.test(detail)) {
+          return `HTTP 403（请求过于频繁触发限流）：请稍等 1 分钟再试。`;
+        }
+        return `HTTP 403（无权限）：请确认 Token 已勾选 gist 权限${scopes ? "（当前权限：" + scopes + "）" : ""}。${detail ? " [" + detail + "]" : ""}`;
+      }
+      if (resp.status === 404) {
+        return `HTTP 404（找不到存档或 Token 缺少 gist 权限）：请核对云端存档 ID 是否完整，并确认 Token 已勾选 gist 权限。`;
+      }
+      if (resp.status === 422) {
+        return `HTTP 422（云端拒绝写入）：存档内容或参数异常${detail ? " [" + detail + "]" : ""}。`;
+      }
+      return `HTTP ${resp.status}（${actionLabel}失败）${detail ? "：" + detail : ""}`;
+    }
+
+    async function testCloudConnection() {
+      readSyncModalInputs();
       showSyncError("");
-      if (!syncConfig.token) {
-        const msg = "请先填入 GitHub Token（需勾选 gist 权限）。";
-        showSyncError(msg);
-        if (!silent) showToast(msg);
+      const tokErr = validateSyncTokenAscii(syncConfig.token);
+      if (tokErr) {
+        showSyncError(tokErr);
+        showToast("请先填入正确的 GitHub Token");
         return;
       }
+      setSyncIndicator("busy", "正在诊断云端连接...");
+      try {
+        const headers = {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${syncConfig.token}`
+        };
+        const uResp = await cloudFetchWithRetry("https://api.github.com/user", { method: "GET", headers }, 15000, 1);
+        if (!uResp.ok) {
+          throw new Error(await formatGithubHttpError(uResp, "令牌验证"));
+        }
+        const uJson = await uResp.json();
+        const scopes = (uResp.headers && uResp.headers.get && uResp.headers.get("x-oauth-scopes")) || "";
+        const login = (uJson && uJson.login) ? uJson.login : "已认证账号";
+        const hasGistScope = !scopes || /\bgist\b/i.test(scopes);
+        let msg = `✅ 网络与 GitHub API 连通正常！\n账号：${login}`;
+        if (scopes) msg += `\nToken 权限：${scopes}`;
+        if (!hasGistScope) {
+          msg += `\n⚠️ 警告：当前 Token 未包含 gist 权限，上传/拉取将会失败，请重新勾选 gist。`;
+          setSyncIndicator("error", "Token 缺少 gist 权限");
+          showSyncError(msg, false);
+          return;
+        }
+        if (syncConfig.gistId) {
+          const gResp = await cloudFetchWithRetry(
+            `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`,
+            { method: "GET", headers },
+            15000,
+            1
+          );
+          if (!gResp.ok) {
+            throw new Error(await formatGithubHttpError(gResp, "存档检查"));
+          }
+          const gJson = await gResp.json();
+          const fObj = gJson && gJson.files && gJson.files["kaoyan28_sync.json"];
+          if (fObj) {
+            const kb = fObj.size ? (fObj.size / 1024).toFixed(1) + " KB" : "正常";
+            msg += `\n存档 ID 验证通过：kaoyan28_sync.json（${kb}${fObj.truncated ? " · 大文件自动分流模式" : ""}）`;
+          } else {
+            msg += `\n⚠️ 存档 ID 可访问，但尚未包含 kaoyan28_sync.json，点「一键上传」即可初始化。`;
+          }
+        } else {
+          msg += `\n当前未填存档 ID，点击「一键上传」将自动创建新私有存档。`;
+        }
+        setSyncIndicator("ok", "云端连接诊断通过");
+        showSyncError(msg, true);
+        showToast("云同步连接诊断通过！");
+      } catch (err) {
+        setSyncIndicator("error", "云端连接诊断失败");
+        showSyncError("诊断失败：" + (err && err.message ? err.message : "网络异常"), false);
+      }
+    }
+
+    async function pushToCloud(silent = false) {
+      if (!silent) readSyncModalInputs();
+      else {
+        syncConfig.token = sanitizeSyncToken(syncConfig.token);
+        syncConfig.gistId = sanitizeGistId(syncConfig.gistId);
+      }
+      if (!silent) showSyncError("");
+      const tokErr = validateSyncTokenAscii(syncConfig.token);
+      if (tokErr) {
+        showSyncError(tokErr);
+        if (!silent) showToast(tokErr);
+        return;
+      }
+      if (window.__kaoyanSyncInFlight) {
+        if (silent) { _syncPendingPush = true; return; }
+        showToast("云同步正在进行中，请稍候...");
+        return;
+      }
+      window.__kaoyanSyncInFlight = true;
       setSyncIndicator("busy", "正在上传到云端...");
+      let examDay2Cfg = null;
+      try {
+        const rawD2 = localStorage.getItem("kaoyan28_exam_day2_v200");
+        if (rawD2) examDay2Cfg = JSON.parse(rawD2);
+      } catch (_) {}
       const contentObj = {
         app: "kaoyan28_tracker",
-        version: 1,
+        version: 2,
         updatedAt: appState.updatedAt || new Date().toISOString(),
         data: {
           checkins: appState.checkins,
@@ -14261,12 +14453,13 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
           examDayPrep: appState.examDayPrep,
           customTasks: appState.customTasks,
           planMoves: appState.planMoves,
-        dismissedConflicts: appState.dismissedConflicts || {},
+          dismissedConflicts: appState.dismissedConflicts || {},
           skippedTasks: appState.skippedTasks || {},
           restDays: appState.restDays || {},
           makeupPool: appState.makeupPool || [],
           signupChecks: appState.signupChecks || {},
-          quickNotes: appState.quickNotes
+          quickNotes: appState.quickNotes,
+          examDay2Cfg: examDay2Cfg
         }
       };
       const body = {
@@ -14274,7 +14467,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         public: false,
         files: {
           "kaoyan28_sync.json": {
-            content: JSON.stringify(contentObj, null, 2)
+            content: JSON.stringify(contentObj)
           }
         }
       };
@@ -14283,7 +14476,7 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         const url = isUpdate
           ? `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`
           : "https://api.github.com/gists";
-        const resp = await fetch(url, {
+        const resp = await cloudFetchWithRetry(url, {
           method: isUpdate ? "PATCH" : "POST",
           headers: {
             "Accept": "application/vnd.github+json",
@@ -14291,9 +14484,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
             "Content-Type": "application/json"
           },
           body: JSON.stringify(body)
-        });
+        }, 20000, 1);
         if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}：请检查 Token 是否勾选了 gist 权限，或存档 ID 是否正确`);
+          throw new Error(await formatGithubHttpError(resp, "上传"));
         }
         const resJson = await resp.json();
         if (resJson && resJson.id) {
@@ -14309,38 +14502,63 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       } catch (err) {
         setSyncIndicator("error", "云端上传失败");
         showSyncError("上传失败：" + (err && err.message ? err.message : "网络异常"));
-        if (!silent) showToast("云端上传失败，请检查网络或 Token");
+        if (!silent) showToast("云端上传失败，详情见弹窗提示");
+      } finally {
+        window.__kaoyanSyncInFlight = false;
+        if (_syncPendingPush) {
+          _syncPendingPush = false;
+          scheduleAutoPush();
+        }
       }
     }
 
     async function pullFromCloud(silent = false) {
       if (!silent) readSyncModalInputs();
-      showSyncError("");
-      if (!syncConfig.token || !syncConfig.gistId) {
-        const msg = "拉取云端需要同时填写 GitHub Token 和云端存档 ID。";
+      else {
+        syncConfig.token = sanitizeSyncToken(syncConfig.token);
+        syncConfig.gistId = sanitizeGistId(syncConfig.gistId);
+      }
+      if (!silent) showSyncError("");
+      const tokErr = validateSyncTokenAscii(syncConfig.token);
+      if (tokErr || !syncConfig.gistId) {
+        const msg = tokErr || "拉取云端需要同时填写 GitHub Token 和云端存档 ID。";
         showSyncError(msg);
         if (!silent) showToast(msg);
         return;
       }
+      if (window.__kaoyanSyncInFlight) {
+        if (!silent) showToast("云同步正在进行中，请稍候...");
+        return;
+      }
+      window.__kaoyanSyncInFlight = true;
+      _lastCloudPullTryAt = Date.now();
       setSyncIndicator("busy", "正在从云端拉取...");
       try {
         const url = `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`;
-        const resp = await fetch(url, {
+        const resp = await cloudFetchWithRetry(url, {
           method: "GET",
           headers: {
             "Accept": "application/vnd.github+json",
             "Authorization": `Bearer ${syncConfig.token}`
           }
-        });
+        }, 18000, 1);
         if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}：找不到该存档或 Token 无权限`);
+          throw new Error(await formatGithubHttpError(resp, "拉取"));
         }
         const resJson = await resp.json();
         const fileObj = resJson && resJson.files && resJson.files["kaoyan28_sync.json"];
-        if (!fileObj || !fileObj.content) {
+        if (!fileObj || (!fileObj.content && !fileObj.raw_url)) {
           throw new Error("云端存档中未找到 kaoyan28_sync.json 文件");
         }
-        const parsed = JSON.parse(fileObj.content);
+        let rawContent = fileObj.content || "";
+        if ((fileObj.truncated || !rawContent) && fileObj.raw_url) {
+          const rawResp = await cloudFetchWithRetry(fileObj.raw_url, { method: "GET" }, 20000, 1);
+          if (!rawResp.ok) {
+            throw new Error(`拉取完整大文件存档失败（HTTP ${rawResp.status}）`);
+          }
+          rawContent = await rawResp.text();
+        }
+        const parsed = JSON.parse(rawContent);
         const cloudTime = parsed.updatedAt || "";
         // In silent on-load mode, only overwrite local if cloud is strictly newer
         if (silent && appState.updatedAt && cloudTime && cloudTime <= appState.updatedAt) {
@@ -14360,7 +14578,14 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         if (src.customTasks && typeof src.customTasks === 'object') appState.customTasks = src.customTasks;
         if (src.planMoves && typeof src.planMoves === 'object') appState.planMoves = src.planMoves;
         if (src.dismissedConflicts && typeof src.dismissedConflicts === 'object') appState.dismissedConflicts = src.dismissedConflicts;
+        if (src.skippedTasks && typeof src.skippedTasks === 'object') appState.skippedTasks = src.skippedTasks;
+        if (src.restDays && typeof src.restDays === 'object') appState.restDays = src.restDays;
+        if (Array.isArray(src.makeupPool)) appState.makeupPool = src.makeupPool;
+        if (src.signupChecks && typeof src.signupChecks === 'object') appState.signupChecks = src.signupChecks;
         if (src.quickNotes && typeof src.quickNotes === 'object') appState.quickNotes = src.quickNotes;
+        if (src.examDay2Cfg && typeof src.examDay2Cfg === 'object') {
+          try { localStorage.setItem("kaoyan28_exam_day2_v200", JSON.stringify(src.examDay2Cfg)); } catch (_) {}
+        }
         v33ReapplyMoves();
         appState.updatedAt = cloudTime || new Date().toISOString();
         saveState(true);
@@ -14373,7 +14598,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       } catch (err) {
         setSyncIndicator("error", "云端拉取失败");
         showSyncError("拉取失败：" + (err && err.message ? err.message : "网络异常"));
-        if (!silent) showToast("云端拉取失败，请检查网络或配置");
+        if (!silent) showToast("云端拉取失败，详情见弹窗提示");
+      } finally {
+        window.__kaoyanSyncInFlight = false;
       }
     }
 
@@ -18316,6 +18543,12 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         readSyncModalInputs();
         syncModalEl.classList.add("hidden");
       });
+      syncModalEl.addEventListener("click", (e) => {
+        if (e.target === syncModalEl) {
+          readSyncModalInputs();
+          syncModalEl.classList.add("hidden");
+        }
+      });
       document.getElementById("btnToggleTokenVis").addEventListener("click", e => {
         const inp = document.getElementById("syncTokenInput");
         if (inp.type === "password") {
@@ -18341,6 +18574,8 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       });
       document.getElementById("btnSyncPush").addEventListener("click", () => pushToCloud(false));
       document.getElementById("btnSyncPull").addEventListener("click", () => pullFromCloud(false));
+      const btnSyncTestEl = document.getElementById("btnSyncTest");
+      if (btnSyncTestEl) btnSyncTestEl.addEventListener("click", () => testCloudConnection());
 
       // Backup Export & Import Modal
       document.getElementById("btnExportJson").addEventListener("click", exportBackupJson);
@@ -19928,6 +20163,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
         let pendingAutoReload = false;
         const isBusyStudying = () => {
           try {
+            if (window.__kaoyanSyncInFlight) return true;
+            const sm = document.getElementById("syncModal");
+            if (sm && !sm.classList.contains("hidden")) return true;
             if (typeof appState !== "undefined" && appState && appState.timer && appState.timer.running) return true;
             const ae = document.activeElement;
             if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
@@ -22405,6 +22643,9 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
           liveTick();
+          if (syncConfig.autoSync && syncConfig.token && syncConfig.gistId && Date.now() - _lastCloudPullTryAt > 120000) {
+            pullFromCloud(true);
+          }
           if (Date.now() - _lastTodayRefresh > 60000 && appState.activeTab === "today" && appState.selectedDate === getRealTodayIso()) {
             _lastTodayRefresh = Date.now();
             renderTodayView();
