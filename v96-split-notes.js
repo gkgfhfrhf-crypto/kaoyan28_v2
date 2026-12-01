@@ -630,7 +630,12 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest('[data-sp="close"]') && fsOn) toggleFullSplit(false);
   });
-  setInterval(function(){ if (!document.hidden) injectResizeAndFull(); }, 2500);
+  setInterval(function(){
+    if (document.hidden) return;
+    if (!document.getElementById("v94SplitPanel")) return;
+    if (document.getElementById("v96ResizeHandle") && document.getElementById("v96FullBtn")) return;
+    injectResizeAndFull();
+  }, 8000);
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

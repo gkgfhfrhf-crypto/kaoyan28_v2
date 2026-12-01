@@ -575,6 +575,10 @@
 
   window.v94Refresh = refresh;
   window.v94Debug = { metrics: metrics, posterStats: posterStats, planRows: planRows, drawPoster: drawPoster, setMood: setMood };
-  function start() { ensure(); setInterval(function(){ if (!document.hidden) refresh(); }, 3500); }
+  function start() {
+    ensure();
+    setInterval(function(){ if (!document.hidden) refresh(); }, 12000);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else setTimeout(start, 0);
 })();

@@ -1058,13 +1058,21 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
-  setInterval(function () {
-    if (document.hidden) return;
+  function runLightChecks() {
     mountSnapshotMenuBtn();
     ensureErrorReasonUI();
     enhanceMoodWithSleep();
     enhanceNotifCard();
-  }, 4000);
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    runLightChecks();
+  }, 12000);
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".tab-btn, .mobile-tab-btn")) {
+      setTimeout(runLightChecks, 180);
+    }
+  });
   setInterval(function () {
     if (!document.hidden) refreshFreeNoteCache();
   }, 60000);

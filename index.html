@@ -10,11 +10,37 @@
   <link id="pwaManifestLink" rel="manifest" href="./manifest.json" />
   <title>28考研全周期每日打卡与进度管理 · 西大844 / 数二 / 英语 / 政治</title>
   <link rel="stylesheet" href="./tailwind.css?v=178" />
-  <link rel="stylesheet" href="./app-styles.css?v=204" />
+  <link rel="stylesheet" href="./app-styles.css?v=207" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <script defer src="./chart.umd.js"></script>
   <script defer src="./lucide.min.js"></script>
   <script defer src="./pdf.min.js"></script>
+  <script>
+  /* v207: 合并同帧重复 lucide.createIcons() 全页扫描，提升平板/手机切页流畅度 */
+  (function () {
+    function patchLucide() {
+      if (!window.lucide || typeof window.lucide.createIcons !== "function" || window.lucide.__v207Patched) return;
+      var orig = window.lucide.createIcons.bind(window.lucide);
+      var scheduled = false;
+      window.lucide.createIcons = function (opts) {
+        if (opts && (opts.nameAttr || opts.attrs || opts.icons)) return orig(opts);
+        if (scheduled) return;
+        scheduled = true;
+        var run = function () {
+          scheduled = false;
+          try {
+            if (document.querySelector("i[data-lucide]")) orig();
+          } catch (_) {}
+        };
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+        else setTimeout(run, 16);
+      };
+      window.lucide.__v207Patched = true;
+    }
+    window.addEventListener("DOMContentLoaded", patchLucide);
+    window.addEventListener("load", patchLucide);
+  })();
+  </script>
   
   
 
@@ -13943,7 +13969,7 @@
   }, true);
 })();
 </script>
-<script src="./v94-features.js?v=182"></script>
+<script src="./v94-features.js?v=207"></script>
 <script>
 (function(){
   var loaded = false, loading = false;
@@ -13972,10 +13998,10 @@
 </script>
 <script src="./knowledge-data.js?v=172"></script>
 <script src="./v95-features.js?v=181"></script>
-<script src="./v96-split-notes.js?v=178"></script>
+<script src="./v96-split-notes.js?v=207"></script>
 <script src="./v97-freenote.js?v=178"></script>
   <script src="./v121-core.js?v=180"></script>
-  <script src="./v115-loop.js?v=181"></script>
+  <script src="./v115-loop.js?v=207"></script>
   <script src="./v123-plan-import.js?v=178"></script>
   <script src="./v149-suite.js?v=178"></script>
   <script src="./exam-vault.js?v=172"></script>
