@@ -1629,3 +1629,181 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
   #mistakeListContainer > div {
     contain: layout style;
   }
+
+  /* v214: 标准数学公式印刷体排版样式（真分数线 / 积分求和上下限 / 根号横线 / 标准上下标） */
+  .mp-math {
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", "Noto Serif SC", "Songti SC", Georgia, serif;
+    font-size: 14.5px;
+    line-height: 2.05;
+    color: #0f172a;
+    letter-spacing: 0.01em;
+    word-break: break-word;
+  }
+  .mp-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    padding: 3px 0;
+  }
+  .mp-line + .mp-line {
+    border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  }
+  .mp-label {
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    margin-right: 4px;
+    flex-shrink: 0;
+  }
+  .mp-expr {
+    display: inline;
+  }
+  .mp-frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 2.5px;
+    line-height: 1.15;
+    font-size: 0.9em;
+  }
+  .mp-frac > .mp-num {
+    padding: 0 3px 1.5px;
+    border-bottom: 1.15px solid currentColor;
+    text-align: center;
+  }
+  .mp-frac > .mp-den {
+    padding: 1.5px 3px 0;
+    text-align: center;
+  }
+  .mp-bigop.mp-int {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 2px;
+    line-height: 1;
+  }
+  .mp-int .mp-bigop-sym,
+  .mp-int-inline {
+    font-size: 1.55em;
+    line-height: 1;
+    vertical-align: -0.12em;
+    margin-right: 1px;
+    font-style: normal;
+  }
+  .mp-int-lims {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 0.68em;
+    line-height: 1.05;
+    margin-left: 1px;
+    margin-right: 2px;
+    min-height: 2.1em;
+  }
+  .mp-int-hi { align-self: flex-start; }
+  .mp-int-lo { align-self: flex-start; }
+  .mp-sum {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 3px;
+    line-height: 1;
+  }
+  .mp-sum-sym,
+  .mp-sum-inline {
+    font-size: 1.38em;
+    line-height: 1.05;
+    font-style: normal;
+  }
+  .mp-sum-hi,
+  .mp-sum-lo {
+    font-size: 0.66em;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .mp-lim {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 3px;
+    line-height: 1.05;
+  }
+  .mp-lim-op {
+    font-style: normal;
+    font-weight: 600;
+    font-size: 0.96em;
+  }
+  .mp-lim-sub {
+    font-size: 0.68em;
+    line-height: 1;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+  .mp-sqrt {
+    display: inline-flex;
+    align-items: stretch;
+    vertical-align: middle;
+    margin: 0 2px;
+  }
+  .mp-sqrt-sym {
+    font-size: 1.15em;
+    line-height: 1.1;
+    margin-right: -1px;
+  }
+  .mp-sqrt-body {
+    border-top: 1.15px solid currentColor;
+    padding: 0 3px;
+    line-height: 1.25;
+  }
+  .mp-sup,
+  .mp-sub {
+    font-size: 0.72em;
+    line-height: 0;
+  }
+  .mp-subsup {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    font-size: 0.7em;
+    line-height: 1.05;
+    margin: 0 1px;
+  }
+  .mp-op {
+    margin: 0 3px;
+    font-style: normal;
+  }
+  .mp-op-arrow {
+    margin: 0 5px;
+    color: #0369a1;
+    font-weight: 600;
+  }
+  .mp-fn {
+    font-style: normal;
+    margin-right: 1px;
+  }
+  .v95-formula {
+    white-space: normal !important;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px 12px !important;
+  }
+  html.dark-mode .mp-math,
+  html.dark .mp-math {
+    color: #e2e8f0;
+  }
+  html.dark-mode .mp-label,
+  html.dark .mp-label {
+    color: #94a3b8;
+  }
+  html.dark-mode .v95-formula,
+  html.dark .v95-formula {
+    background: rgba(15, 23, 42, 0.55) !important;
+    border-color: rgba(148, 163, 184, 0.25);
+  }

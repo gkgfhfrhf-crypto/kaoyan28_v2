@@ -1982,7 +1982,7 @@
                   '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:' + st.bg + ";color:" + st.tx + '">' + escapeHtml(f.ch) + "</span>" +
                   '<span class="text-[11px] font-bold" style="color:' + st.tx + '">' + escapeHtml(f.name) + "</span>" +
                 "</div>" +
-                '<div class="mt-1 font-mono text-[12px] leading-relaxed break-words" style="color:#0F172A">' + escapeHtml(f.expr) + "</div>" +
+                '<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50/90 border border-slate-200/70" style="color:#0F172A">' + (typeof window.formatMathHtml === "function" ? window.formatMathHtml(f.expr) : escapeHtml(f.expr)) + "</div>" +
                 '<div class="mt-1 text-[11px] leading-relaxed" style="color:#64748B">' + escapeHtml(f.note) + "</div>" +
               "</div>" +
               '<button type="button" data-v61-fstar="' + escapeHtml(f._id) + '" class="shrink-0 px-1.5 py-0.5 rounded-lg text-xs" style="background:' + (star ? st.bg : "#F8FAFC") + ";color:" + (star ? st.tx : "#94A3B8") + '" aria-label="收藏">' + (star ? "★" : "☆") + "</button>" +

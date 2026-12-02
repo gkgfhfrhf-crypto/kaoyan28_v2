@@ -385,7 +385,7 @@
         html += '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span class="v95-pill">' + esc(SUB_NAME[fc.subject] || fc.subject) + ' · ' + esc(fc.chapter) + '</span><span style="font-size:12px;color:#64748b">' + ((state.flashIdx % flashes.length) + 1) + ' / ' + flashes.length + '</span></div>';
         html += '<div style="font-size:18px;font-weight:700;margin-bottom:12px">' + esc(fc.title) + '</div>';
         if (state.flashReveal) {
-          html += '<div class="v95-formula">' + esc(fc.formula) + '</div>';
+          html += '<div class="v95-formula">' + (typeof window.formatMathHtml === "function" ? window.formatMathHtml(fc.formula) : esc(fc.formula)) + '</div>';
           if (fc.tip) html += '<div style="font-size:12px;color:#0f766e;margin-top:8px">💡 ' + esc(fc.tip) + '</div>';
         } else {
           html += '<button class="v95-btn pri" data-v95="freveal">翻看公式与易错点</button>';
@@ -429,7 +429,7 @@
       html += '<summary style="display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none">';
       html += '<div style="min-width:0"><span class="v95-pill" style="background:' + (f.subject === "signal" ? "#ccfbf1;color:#0f766e" : "#dbeafe;color:#1d4ed8") + '">' + esc(f.chapter) + '</span><div style="font-weight:700;font-size:13.5px;margin-top:4px">' + esc(f.title) + '</div></div>';
       html += '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0"><button type="button" class="v95-btn ' + (inF ? "ok" : "pri") + '" style="padding:4px 8px;font-size:11px" data-v95="add-flash:' + esc(f.id) + '">' + (inF ? "✓ 闪卡" : "+ 闪卡") + '</button><span style="font-size:11px;color:#94a3b8">▾</span></div></summary>';
-      html += '<div style="margin-top:8px"><div class="v95-formula">' + esc(f.formula) + '</div>';
+      html += '<div style="margin-top:8px"><div class="v95-formula">' + (typeof window.formatMathHtml === "function" ? window.formatMathHtml(f.formula) : esc(f.formula)) + '</div>';
       if (f.tip) html += '<div style="font-size:12px;color:#475569;margin-top:6px">💡 ' + esc(f.tip) + '</div>';
       html += '</div></details>';
     });

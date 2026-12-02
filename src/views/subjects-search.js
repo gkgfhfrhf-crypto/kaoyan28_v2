@@ -677,7 +677,7 @@
         const itemsHtml = (item.items || []).map((line, i) => `
           <div class="flex items-start gap-2 py-1 border-b border-slate-100/90 last:border-0">
             <span class="shrink-0 w-5 h-5 rounded-md bg-slate-100 text-[#78350F] text-[10px] font-bold flex items-center justify-center mt-0.5 tabular-nums">${i + 1}</span>
-            <div class="text-xs text-slate-700 leading-relaxed flex-1">${line}</div>
+            <div class="text-xs text-slate-700 leading-relaxed flex-1">${typeof window.formatMathInlineHtml === "function" ? window.formatMathInlineHtml(line) : line}</div>
           </div>
         `).join("");
 
