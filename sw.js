@@ -1,9 +1,9 @@
 /* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v212";
+const APP_CACHE = "kaoyan28-app-v213";
 const STATIC_CACHE = "kaoyan28-static-v10";
 
 // 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
-const STATIC_RE = /\/(?:exam-vault|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
+const STATIC_RE = /\/(?:exam-vault|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\/6026[^/]*\.json$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -42,8 +42,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isNav = req.mode === "navigate" && !/\.pdf$/i.test(url.pathname);
-  const isStatic = STATIC_RE.test(url.pathname);
+  let decodedPath = url.pathname;
+  try { decodedPath = decodeURIComponent(url.pathname); } catch (_) {}
+  const isNav = req.mode === "navigate" && !/\.pdf$/i.test(decodedPath);
+  const isStatic = STATIC_RE.test(decodedPath);
   const isVersioned = url.searchParams.has("v");
   const targetCacheName = isStatic ? STATIC_CACHE : APP_CACHE;
 
