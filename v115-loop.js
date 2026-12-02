@@ -1,5 +1,5 @@
 /* v115 学习闭环全能增强：
-   1. 全局搜索增强（打通自由笔记 / 5500词汇 / 844&数二公式 / 长难句 / 资料进度）
+   1. 全局搜索增强（打通自由笔记 / 6026词汇 / 844&数二公式 / 长难句 / 资料进度）
    2. 错因分析与高频失分知识点看板（合并进错题复盘页，默认折叠）
    3. 教材与网课 4 步进度表（看课/做题/整理/复盘，接入提分中心，默认折叠+折叠搜索）
    4. 每周复盘周记（自动带出完成率/模考分/错题数 + 历史周记回看，合并进成就战报页）
@@ -81,7 +81,7 @@
     document.head.appendChild(st);
   }
 
-  // ==================== 1. Custom Vocab Merge Helper (for Sentences -> 5500 Vocab) ====================
+  // ==================== 1. Custom Vocab Merge Helper (for Sentences -> 6026 Vocab) ====================
   function injectCustomVocabIntoPool() {
     try {
       var list = lsGet(K.CUSTOM_VOCAB, []);
@@ -96,7 +96,7 @@
         var lw = String((item && item.w) || "").toLowerCase();
         if (lw && !seen[lw]) {
           seen[lw] = true;
-          pool.unshift([item.w, item.p || "", item.m || "精读长难句生词", "长难句生词", 6]);
+          pool.unshift([item.w, item.p || "", item.m || "精读长难句生词", "长难句生词", 0]);
         }
       });
     } catch (e) {}
@@ -177,10 +177,10 @@
       }
     });
 
-    // C. 5500 Vocab (V95_VOCAB_DATA)
-    var voc = Array.isArray(window.V95_VOCAB_DATA) ? window.V95_VOCAB_DATA : (window.V95_VOCAB || []);
+    // C. 6026 Vocab (V95_VOCAB_DATA)
+    var voc = Array.isArray(window.V95_VOCAB_DATA) ? window.V95_VOCAB_DATA : [];
     if (!voc.length && typeof window.__loadVocabData === "function") {
-      window.__loadVocabData();
+      window.__loadVocabData().catch(function () { /* 其他搜索结果仍可用，下次输入时重试。 */ });
     }
     var vc = 0;
     for (var i = 0; i < voc.length && vc < 10; i++) {
@@ -190,7 +190,7 @@
       var vm = Array.isArray(v) ? String(v[2] || "") : String((v && v.m) || "");
       if ((vw + " " + vm).toLowerCase().indexOf(q) >= 0) {
         vc++;
-        hits.push({ cat: "vocab", tag: "📚 5500词库", title: vw + (vp ? " /" + vp + "/" : ""), sub: vm, go: "v95:vocab" });
+        hits.push({ cat: "vocab", tag: "📚 6026词库", title: vw + (vp ? " /" + vp + "/" : ""), sub: vm, go: "v95:vocab" });
       }
     }
 
@@ -216,7 +216,7 @@
     wrap.id = "v115GsBlock";
     wrap.className = "rounded-2xl border border-sky-200 bg-sky-50/70 p-3 space-y-2";
     var cats = [["all", "全部(" + hits.length + ")"], ["note", "自由笔记"], ["formula", "公式"], ["vocab", "词汇"], ["sent", "长难句"], ["course", "资料进度"]];
-    var h = '<div class="flex flex-wrap items-center justify-between gap-1.5"><span class="text-xs font-bold text-sky-900">🔎 扩展全站命中（自由笔记 · 公式 · 5500词 · 长难句 · 资料）</span><div class="flex flex-wrap gap-1">';
+    var h = '<div class="flex flex-wrap items-center justify-between gap-1.5"><span class="text-xs font-bold text-sky-900">🔎 扩展全站命中（自由笔记 · 公式 · 6026词 · 长难句 · 资料）</span><div class="flex flex-wrap gap-1">';
     cats.forEach(function (c) {
       h += '<button type="button" data-v115-gscat="' + c[0] + '" style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid #bae6fd;cursor:pointer;background:' + (gsCat === c[0] ? "#0284c7;color:#fff" : "#fff;color:#0369a1") + '">' + c[1] + '</button>';
     });
@@ -560,7 +560,7 @@
 
     var html = '<div class="v95-card">';
     html += '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">';
-    html += '<div><div style="font-size:15px;font-weight:700">📜 英语精读与长难句库（共 ' + list.length + ' 句）</div><div style="font-size:12px;color:#64748b">拆解真题阅读长难句、语音跟读复习，点生词标签一键加入 5500 词库</div></div>';
+    html += '<div><div style="font-size:15px;font-weight:700">📜 英语精读与长难句库（共 ' + list.length + ' 句）</div><div style="font-size:12px;color:#64748b">拆解真题阅读长难句、语音跟读复习，点生词标签一键加入 6026 词库</div></div>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
     html += '<button type="button" class="v95-btn pri" data-v115="sent-add">＋ 录入长难句</button>';
     html += '<button type="button" class="v95-btn ' + (sentState.sOpen ? "pri" : "") + '" data-v115="sent-ts">' + (sentState.sOpen ? "🔍 收起搜索" : "🔍 搜索长难句") + '</button>';
@@ -987,7 +987,7 @@
           cw.unshift({ w: wp[0], m: wp[1] || "长难句生词" });
           lsSet(K.CUSTOM_VOCAB, cw);
           injectCustomVocabIntoPool();
-          toast("已将「" + wp[0] + "」加入 5500 词库！");
+          toast("已将「" + wp[0] + "」加入 6026 词库！");
         } else {
           toast("「" + wp[0] + "」已在词库中");
         }

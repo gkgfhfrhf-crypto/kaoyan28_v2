@@ -45,8 +45,7 @@
   }
 
   function pickDailyVocab(dateStr, count) {
-    var list = (typeof V95_VOCAB_DATA !== "undefined" && Array.isArray(V95_VOCAB_DATA)) ? V95_VOCAB_DATA
-      : ((typeof VOCAB_DATA !== "undefined" && Array.isArray(VOCAB_DATA)) ? VOCAB_DATA : []);
+    var list = (window.V95_VOCAB_DATA || []).filter(w => w[4] === 6);
     if (!list.length) return [];
     var seed = 0;
     for (var i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) % 100000;
@@ -88,7 +87,7 @@
     ];
   }
 
-  window.__v192OpenTaskGuidePdf = function (dateStr, taskId) {
+  window.__v192OpenTaskGuidePdf = async function (dateStr, taskId) {
     if (typeof SCHEDULE_DATA === "undefined") return;
     var dayObj = SCHEDULE_DATA.find(function (d) { return d.date === dateStr; });
     if (!dayObj) return;
@@ -98,6 +97,8 @@
     var steps = buildSubjectSteps(task.subject, task);
     var extraHtml = "";
     if (String(task.subject || "").indexOf("英语") > -1 && !task.is_exam) {
+      try { await window.__loadVocabData(); }
+      catch (_) { showToast("英语指南需要词库，请联网后重试"); return; }
       var sents = pickDailySentences(dateStr, 10);
       if (sents.length) {
         var sHtml = sents.map(function (s, idx) {
@@ -114,11 +115,11 @@
       if (words.length) {
         var rows = words.map(function (w, idx) {
           var word = Array.isArray(w) ? w[0] : (w.word || "");
-          var ph = Array.isArray(w) ? (w[1] || "") : (w.phonetic || "");
+          var group = w[3];
           var mean = Array.isArray(w) ? (w[2] || "") : (w.meaning || w.cn || "");
-          return '<tr><td style="padding:5px 8px;border:1px solid #E5D5C0;font-weight:700;color:#7C3F12">' + (idx + 1) + '. ' + esc(word) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#64748B;font-size:12px">' + esc(ph) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#334155">' + esc(mean) + '</td></tr>';
+          return '<tr><td style="padding:5px 8px;border:1px solid #E5D5C0;font-weight:700;color:#7C3F12">' + (idx + 1) + '. ' + esc(word) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#64748B;font-size:12px">' + esc(group) + '</td><td style="padding:5px 8px;border:1px solid #E5D5C0;color:#334155">' + esc(mean) + '</td></tr>';
         }).join("");
-        extraHtml += '<div style="margin-top:16px"><h3 style="font-size:14px;font-weight:800;color:#7C3F12;margin:0 0 8px">📖 今日必背 20 个核心高频词（自动从 5500 词库同步）</h3><table style="width:100%;border-collapse:collapse;font-size:12.5px">' + rows + '</table></div>';
+        extraHtml += '<div style="margin-top:16px"><h3 style="font-size:14px;font-weight:800;color:#7C3F12;margin:0 0 8px">📖 今日必背 20 个核心高频词（自动从 6026 词库同步）</h3><table style="width:100%;border-collapse:collapse;font-size:12.5px">' + rows + '</table></div>';
       }
     }
 

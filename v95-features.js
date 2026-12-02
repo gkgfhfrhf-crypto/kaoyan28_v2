@@ -1,5 +1,5 @@
 /* v95 全面升级模块：覆盖全部 13 项内容与学习闭环升级
-   1. 5500考研核心词库 + 词频分组 + 每日新词/SRS间隔复习推送
+   1. 6026考研核心词库 + 词频分组 + 每日新词/SRS间隔复习推送
    2. 844信号与系统 & 数学二可搜索公式结论库 + 一键加入闪卡
    3. 四科交互式知识框架树（点击节点看关联公式、错题与考频 + 掌握度）
    4. 西南大学 844 专属资料馆（2027官方大纲 + 历年分数线/报录比自填追踪）
@@ -55,14 +55,21 @@
   function toast(m) { try { if (typeof showToast === "function") showToast(m); else alert(m); } catch (e) {} }
 
   function vocabList() {
-    if (Array.isArray(window.V95_VOCAB_DATA)) return window.V95_VOCAB_DATA;
-    if (typeof window.__loadVocabData === "function" && !window.__v147VocabHooked) {
-      window.__v147VocabHooked = true;
-      window.__loadVocabData(function () {
-        try { if (typeof renderAll === "function") renderAll(); else if (typeof render === "function") render(); } catch (e) {}
+    return window.V95_VOCAB_DATA || [];
+  }
+  var loadingView = false, loadFailed = false;
+  function vocabularyStatus() {
+    if (!loadingView && !loadFailed) {
+      loadingView = true;
+      window.__loadVocabData().catch(function () { loadFailed = true; }).finally(function () {
+        loadingView = false;
+        var host = $("#view-v95hub");
+        if (host && !host.classList.contains("hidden")) renderHub();
       });
     }
-    return [];
+    return loadFailed
+      ? '<div class="v95-card">词库暂未载入。<button class="v95-btn" data-v95="retry-vocab">重新加载</button></div>'
+      : '<div class="v95-card" role="status">正在载入 6026 词库…</div>';
   }
   function kb() { return window.V95_KNOWLEDGE_DATA || { formulas: [], tree: {}, swu844: { syllabus: [], officialLinks: [] }, writingPolitics: { english: [], politics: [] } }; }
 
@@ -154,11 +161,23 @@
   function getVocabCfg() { return lsGet(K.VOCAB_CFG, { dailyNew: 30, targetTier: "all" }); }
   function getVocabSrs() { return lsGet(K.VOCAB_SRS, {}); }
 
+  var dailyDate = "";
+  function setScope(date) {
+    dailyDate = date;
+    state.vocabTier = "all"; state.vocabIdx = 0; state.vocabQ = "";
+    state.vocabReveal = false; state.vocabDictMsg = ""; state.vocabDictInput = "";
+  }
+  window.openDailyVocab = function(date) { setScope(date); openV95Hub("vocab"); };
   function buildVocabQueue() {
     var all = vocabList();
     var srs = getVocabSrs();
     var cfg = getVocabCfg();
     var today = todayIso();
+    if (dailyDate) {
+      const deck = DailyWords.deck(dailyDate);
+      const rows = new Map(all.map(row => [row[0],row]));
+      return {due:[],fresh:deck.remaining.map(w => rows.get(w)),totalLearned:deck.completed};
+    }
     var due = [], fresh = [];
     for (var i = 0; i < all.length; i++) {
       var item = all[i];
@@ -172,10 +191,10 @@
     }
     // Prioritize higher tiers (考研/六级/四级) when targetTier is all
     fresh.sort(function (a, b) { return b[4] - a[4]; });
-    return { due: due, fresh: fresh.slice(0, cfg.dailyNew || 30), totalLearned: Object.keys(srs).length };
+    return { due: due, fresh: fresh.slice(0, cfg.dailyNew || 30), totalLearned: all.filter(function (word) { return Object.hasOwn(srs, word[0]); }).length };
   }
 
-  function rateWord(word, quality) {
+  function recordVocabAnswer(word, quality) {
     // quality: 0=forgot, 1=hard, 2=good, 3=mastered
     var srs = getVocabSrs();
     var rec = srs[word] || { step: 0, reviews: 0, wrong: 0 };
@@ -189,7 +208,7 @@
       rec.step = Math.max(0, rec.step);
       rec.next = addDays(todayIso(), 1);
       rec.mastered = false;
-    } else if (quality === 2) {
+    } else if (quality === 2 && !rec.mastered) {
       var d = SRS_DAYS[Math.min(rec.step, SRS_DAYS.length - 1)];
       rec.step = Math.min(rec.step + 1, SRS_DAYS.length - 1);
       rec.next = addDays(todayIso(), d);
@@ -201,6 +220,12 @@
     rec.last = todayIso();
     srs[word] = rec;
     lsSet(K.VOCAB_SRS, srs);
+  }
+  window.recordVocabAnswer = recordVocabAnswer;
+
+  function rateWord(word, quality) {
+    if (dailyDate) DailyWords.mark(dailyDate, word, quality >= 2);
+    recordVocabAnswer(word, quality);
     state.vocabReveal = false;
     state.vocabDictInput = "";
     state.vocabDictMsg = "";
@@ -212,12 +237,39 @@
     var srs = getVocabSrs();
     var cfg = getVocabCfg();
     var q = buildVocabQueue();
-    var masteredCnt = Object.keys(srs).filter(function (w) { return srs[w].mastered; }).length;
+    if (dailyDate) {
+      const selected = new Set(DailyWords.deck(dailyDate).all);
+      all = all.filter(row => selected.has(row[0]));
+    }
+    var masteredCnt = all.filter(function (word) { return srs[word[0]] && srs[word[0]].mastered; }).length;
     var queue = q.due.concat(q.fresh);
 
     var html = '<div class="v95-card">';
+    const date = appState.selectedDate;
+    if (DailyWords.calendar(date)) {
+      const first = DailyWords.calendar(date).start + 1;
+      html += '<div class="v95-tabs"><button class="v95-tab '+(dailyDate?'active':'')+'" data-v95="scope:daily">当天任务 · 单元 '+first+'–'+(first+3)+'</button><button class="v95-tab '+(!dailyDate?'active':'')+'" data-v95="scope:all">全局 · 所有单词</button></div>';
+    }
+    if (dailyDate) {
+      html += '<p style="margin:8px 0 14px"><a class="v95-btn" target="_blank" rel="noopener" href="' + DailyWords.pdfUrl(dailyDate) + '">打开当天四单元 PDF ↗</a></p>';
+    } else {
+      html += '<div style="margin:8px 0 14px"><a class="v95-btn" href="./vocab-pdf-v7/all.pdf" target="_blank" rel="noopener">打开全库 PDF · 6026 词 ↗</a>';
+      html += '<details><summary style="cursor:pointer;padding:8px 0">按分类、单元打开 PDF</summary>';
+      const groups = new Map();
+      for (const unit of window.vocabBookUnits) {
+        if (!groups.has(unit.category)) groups.set(unit.category, []);
+        groups.get(unit.category).push(unit);
+      }
+      for (const [category, units] of groups) {
+        html += '<details style="margin:6px 12px"><summary style="cursor:pointer">' + esc(units[0].label) + ' · ' + units.length + ' 单元</summary>';
+        html += '<a class="v95-btn" target="_blank" rel="noopener" href="./vocab-pdf-v7/' + esc(category) + '.pdf">整类 PDF ↗</a> ';
+        for (const u of units) html += '<a class="v95-btn" target="_blank" rel="noopener" href="./vocab-pdf-v7/unit-' + u.number + '.pdf">单元 ' + u.number + '</a> ';
+        html += '</details>';
+      }
+      html += '</details></div>';
+    }
     html += '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">';
-    html += '<div><div style="font-size:15px;font-weight:700">📚 考研英语 5500 核心词库 & 听写朗读</div>';
+    html += '<div><div style="font-size:15px;font-weight:700">📚 考研英语 6026 核心词库 & 听写朗读</div>';
     html += '<div style="font-size:12px;color:#64748b">总词量 <b>' + all.length + '</b> · 已学 <b>' + q.totalLearned + '</b> · 已斩 <b>' + masteredCnt + '</b> · 今日待复习 <b style="color:#d97706">' + q.due.length + '</b> · 今日新词 <b style="color:#4f46e5">' + q.fresh.length + '</b></div></div>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
     html += '<button class="v95-btn ' + (state.vocabMode === "study" ? "pri" : "") + '" data-v95="vmode:study">闪卡背词</button>';
@@ -227,19 +279,20 @@
 
     // Filters & voice controls
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px">';
-    html += '<select class="v95-inp" id="v95VocabTier"><option value="all"' + (state.vocabTier === "all" ? " selected" : "") + '>全部6级(5500词)</option>';
-    html += '<option value="6"' + (state.vocabTier === "6" ? " selected" : "") + '>6级·考研考纲独有词</option>';
-    html += '<option value="5"' + (state.vocabTier === "5" ? " selected" : "") + '>5级·六级考纲独有词</option>';
-    html += '<option value="4"' + (state.vocabTier === "4" ? " selected" : "") + '>4级·四级高频/核心词</option>';
-    html += '<option value="3"' + (state.vocabTier === "3" ? " selected" : "") + '>3级·高中课标独有词</option>';
-    html += '<option value="2"' + (state.vocabTier === "2" ? " selected" : "") + '>2级·初中课标词</option>';
-    html += '<option value="1"' + (state.vocabTier === "1" ? " selected" : "") + '>1级·小学课标词</option></select>';
+    if (!dailyDate) {
+    html += '<select class="v95-inp" id="v95VocabTier"><option value="all">全部分类</option>';
+    window.vocabGroups.forEach(function (group) {
+      html += '<option value="' + group.rank + '"' + (String(group.rank) === state.vocabTier ? " selected" : "") + '>' + esc(group.label) + '</option>';
+    });
+    html += '</select>';
     html += '<label style="font-size:12px;color:#475569">每日新词:<input id="v95DailyNew" type="number" min="5" max="200" value="' + (cfg.dailyNew || 30) + '" class="v95-inp" style="width:66px;margin-left:4px"></label>';
+    }
     html += '<select class="v95-inp" id="v95VoiceLang"><option value="en-US"' + (state.vocabLang === "en-US" ? " selected" : "") + '>美音 US</option><option value="en-GB"' + (state.vocabLang === "en-GB" ? " selected" : "") + '>英音 UK</option></select>';
     html += '<select class="v95-inp" id="v95VoiceRate"><option value="0.75"' + (state.vocabRate === 0.75 ? " selected" : "") + '>0.75x 慢速跟读</option><option value="0.95"' + (state.vocabRate === 0.95 ? " selected" : "") + '>0.95x 标准</option><option value="1.15"' + (state.vocabRate === 1.15 ? " selected" : "") + '>1.15x 提速</option></select>';
     html += '</div>';
 
     if (state.vocabMode === "browse") {
+      html += '<input class="v95-inp" id="v95VocabSearch" type="search" aria-label="搜索英文或中文释义" placeholder="搜索英文或中文释义" value="' + esc(state.vocabQ) + '">';
       var kw = state.vocabQ.trim().toLowerCase();
       var list = all.filter(function (it) {
         if (state.vocabTier !== "all" && String(it[4]) !== String(state.vocabTier)) return false;
@@ -252,7 +305,7 @@
         var r = srs[it[0]];
         var stBadge = r ? (r.mastered ? '<span class="v95-pill" style="background:#dcfce7;color:#166534">已斩</span>' : '<span class="v95-pill">复习×' + r.reviews + '</span>') : '';
         html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:13px">';
-        html += '<div><b>' + esc(it[0]) + '</b> <span style="color:#64748b;font-size:12px">[' + esc(it[1]) + ']</span> <span class="v95-pill" style="background:#f1f5f9;color:#475569">' + esc(it[3]) + '</span> ' + stBadge + '<div style="font-size:12px;color:#334155;margin-top:2px">' + esc(it[2]) + '</div></div>';
+        html += '<div><b>' + esc(it[0]) + '</b> <span style="color:#64748b;font-size:12px">' + esc(it[1]) + '</span> <span class="v95-pill" style="background:#f1f5f9;color:#475569">' + esc(it[3]) + '</span> ' + stBadge + '<div style="font-size:12px;color:#334155;margin-top:2px">' + esc(it[2]) + '</div></div>';
         html += '<button class="v95-btn" data-v95-speak="' + esc(it[0]) + '">🔊</button></div>';
       });
       html += '</div>';
@@ -275,7 +328,7 @@
         if (state.vocabDictMsg) html += '<div style="margin-top:8px;font-size:13px;font-weight:700">' + state.vocabDictMsg + '</div>';
       } else {
         html += '<div style="font-size:30px;font-weight:800;color:#0f172a;letter-spacing:.3px">' + esc(cur[0]) + '</div>';
-        html += '<div style="font-size:14px;color:#64748b;margin:4px 0 10px">[' + esc(cur[1]) + '] <button class="v95-btn" data-v95-speak="' + esc(cur[0]) + '">🔊 朗读</button> <button class="v95-btn" data-v95-shadow="' + esc(cur[0]) + '">🔁 跟读×2</button></div>';
+        html += '<div style="font-size:14px;color:#64748b;margin:4px 0 10px">' + esc(cur[1]) + ' <button class="v95-btn" data-v95-speak="' + esc(cur[0]) + '">🔊 朗读</button> <button class="v95-btn" data-v95-shadow="' + esc(cur[0]) + '">🔁 跟读×2</button></div>';
         if (state.vocabReveal || isDict) {
           html += '<div style="font-size:15px;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:10px auto;max-width:540px">' + esc(cur[2]) + '</div>';
         } else {
@@ -596,7 +649,7 @@
     poolV.forEach(function (v) {
       if (items.length >= 10 || usedV[v[0]]) return;
       usedV[v[0]] = 1;
-      items.push({ kind: "vocab", id: v[0], tag: "英语·" + v[3], q: v[0] + " [" + v[1] + "] 的中文释义是？", a: v[2], word: v[0], status: null });
+      items.push({ kind: "vocab", id: v[0], tag: "英语·" + v[3], q: v[0] + " 的中文释义是？", a: v[2], word: v[0], status: null });
     });
 
     var quiz = { date: today, items: items.slice(0, 10) };
@@ -1039,7 +1092,8 @@
       html += '</div>';
     });
     html += '</div>';
-    if (state.subtab === "vocab") html += renderVocab();
+    if ((state.subtab === "vocab" || state.subtab === "quiz") && !window.V95_VOCAB_DATA) html += vocabularyStatus();
+    else if (state.subtab === "vocab") html += renderVocab();
     else if (state.subtab === "formulas") html += renderFormulas();
     else if (state.subtab === "tree") html += renderTree();
     else if (state.subtab === "quiz") html += renderQuiz();
@@ -1060,6 +1114,7 @@
   window.openV95Tab = function (t) { openV95Hub(t || "vocab"); };
   window.v95RenderHubNow = function () { renderHub(); };
   function openV95Hub(sub) {
+    if (dailyDate && dailyDate !== appState.selectedDate) setScope("");
     if (sub) state.subtab = sub;
     ensureMount();
     if (window.KaoyanRouter) {
@@ -1124,6 +1179,8 @@
     var act = el.getAttribute("data-v95");
     if (act.indexOf("subtab:") === 0) { state.subtab = act.slice(7); renderHub(); }
     else if (act.indexOf("vmode:") === 0) { state.vocabMode = act.slice(6); state.vocabReveal = false; state.vocabDictMsg = ""; renderHub(); }
+    else if (act === "retry-vocab") { loadFailed = false; renderHub(); }
+    else if (act === "scope:daily" || act === "scope:all") { setScope(act === "scope:daily" ? appState.selectedDate : ""); renderHub(); }
     else if (act === "vreveal") { state.vocabReveal = true; renderHub(); }
     else if (act.indexOf("vrate:") === 0) { var ps = act.split(":"); rateWord(ps.slice(2).join(":"), Number(ps[1])); }
     else if (act.indexOf("dict-check:") === 0) {

@@ -28,7 +28,19 @@
     }
     let plotterInitialized = false;
     const SCHEDULE_MAP = Object.create(null);
-    SCHEDULE_DATA.forEach(d => { SCHEDULE_MAP[d.date] = d; });
+    SCHEDULE_DATA.forEach(day => {
+      SCHEDULE_MAP[day.date] = day;
+      const plan = DailyWords.calendar(day.date);
+      if (!plan) return;
+      const dailyRange = "词汇单元 " + (plan.start + 1) + "–" + (plan.start + 4);
+      for (const task of day.tasks) {
+        if (task.id !== "english" || task.is_exam) continue;
+        for (const field of ["title", "detail"]) {
+          if (typeof task[field] === "string") task[field] = task[field]
+            .replace(/5500核心词(?:List\s*\d+)?|5500词一轮|背诵50核心词/g, dailyRange);
+        }
+      }
+    });
 
     const EXAM_DAY_DATE = "2027-12-18";
     const FIRST_DATE = SCHEDULE_DATA[0].date;
@@ -1129,9 +1141,10 @@
       if (!rec) return { done: 0, total: 0, pct: 0 };
       const customList = (appState.customTasks && Array.isArray(appState.customTasks[dateStr])) ? appState.customTasks[dateStr] : [];
       const skipped = ((appState.skippedTasks || {})[dateStr] || []);
-      const total = rec.tasks.filter(t => skipped.indexOf(t.id) === -1).length + customList.length;
+      const vocabScheduled = !!DailyWords.calendar(dateStr);
+      const total = rec.tasks.filter(t => skipped.indexOf(t.id) === -1).length + customList.length + Number(vocabScheduled);
       const dayChecks = appState.checkins[dateStr] || {};
-      let done = 0;
+      let done = vocabScheduled && dayChecks.vocab6026?.done ? 1 : 0;
       rec.tasks.forEach(t => {
         if (skipped.indexOf(t.id) !== -1) return;
         if (dayChecks[t.id] && dayChecks[t.id].done) done += 1;
@@ -1161,8 +1174,13 @@
             else if (t.id === "review") reviewDays += 1;
           }
         });
+        const hasWords = !!DailyWords.calendar(d.date);
+        if (hasWords && dc.vocab6026?.done) {
+          dayDone++;
+          if (!dc.english?.done) englishDays++;
+        }
         if (dayDone > 0) partialOrFullDays += 1;
-        if (dayDone === d.tasks.length && d.tasks.length > 0) totalCompletedDays += 1;
+        if (dayDone === d.tasks.length + Number(hasWords) && dayDone > 0) totalCompletedDays += 1;
       });
 
       // Compute current streak ending at selectedDate or latest checked day

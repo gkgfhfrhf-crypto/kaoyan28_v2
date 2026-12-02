@@ -49,6 +49,7 @@
 
 
 
+  <link rel="stylesheet" href="./daily-vocab.css?v=210">
 </head>
 <body class="min-h-screen antialiased">
 
@@ -726,6 +727,9 @@
           </div>
           <div id="v65RestNote" class="hidden text-[11px] px-2.5 py-1.5 rounded-lg" style="background:#FEF3C7;color:#78350F"></div>
           <div id="v66PoolCard" class="hidden"></div>
+          <div class="dv-task" id="dailyWordsTask" hidden><div><strong id="dvTaskName"></strong><small id="dvTaskProgress"></small></div>
+            <div class="dv-actions"><button type="button" class="dv-btn" data-dv-open>背这四个单元</button>
+              <a class="dv-secondary" data-dv-pdf target="_blank" rel="noopener">打开当天单词 PDF ↗</a></div></div>
           <div id="timelineContainer" class="space-y-3"></div>
         </div>
       </section>
@@ -2617,14 +2621,15 @@
     </div>
   </div>
 
+  <script src="./src/views/daily-vocab.js?v=212"></script>
   <script src="./schedule-data.js?v=200"></script>
   <script src="./plotter-data.js?v=204"></script>
-<script src="./src/core/state-core.js?v=208"></script>
-<script src="./src/views/today-core.js?v=208"></script>
-<script src="./src/views/study-tools.js?v=208"></script>
+<script src="./src/core/state-core.js?v=210"></script>
+<script src="./src/views/today-core.js?v=212"></script>
+<script src="./src/views/study-tools.js?v=209"></script>
 <script src="./src/views/subjects-search.js?v=208"></script>
 <script src="./src/core/event-pwa.js?v=208"></script>
-<script src="./src/views/english-examday.js?v=208"></script>
+<script src="./src/views/english-examday.js?v=209"></script>
 <script src="./src/core/runtime-init.js?v=208"></script>
 <script src="./exam-engine.js?v=206"></script>
 <script src="./review-mistake.js?v=206"></script>
@@ -2661,41 +2666,50 @@
 <script src="./v94-features.js?v=207"></script>
 <script>
 (function(){
-  var loaded = false, loading = false;
-  window.__loadVocabData = function(cb){
-    if (loaded || Array.isArray(window.V95_VOCAB_DATA)) { loaded = true; if (cb) cb(); return; }
-    if (loading) { if (cb) window.addEventListener("v147-vocab-ready", cb, { once: true }); return; }
-    loading = true;
-    var s = document.createElement("script");
-    s.src = "./vocab-data.js?v=178";
-    s.async = true;
-    s.onload = function(){
-      loaded = true; loading = false;
-      window.dispatchEvent(new Event("v147-vocab-ready"));
-      if (cb) cb();
-    };
-    s.onerror = function(){ loading = false; };
-    document.body.appendChild(s);
+  let pending;
+  window.__loadVocabData = function () {
+    if (window.V95_VOCAB_DATA) return Promise.resolve(window.V95_VOCAB_DATA);
+    if (!pending) {
+      pending = fetch("./6026词_应用导入词库_精简版.json?v=209").then(async response => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (data.words?.length !== 6026) throw new Error("词库不完整");
+        const categories = new Map(data.categories.map((category, i) =>
+          [category.id, { label: category.label, rank: data.categories.length - i }]));
+        const rows = data.words.map(word => {
+          const group = categories.get(word.category);
+          return [word.word, "", word.meaning_zh, group.label, group.rank];
+        });
+        const byUnit = new Map(data.units.map((unit, i) => [unit.id, {
+          id: unit.id, category: unit.category, number: i + 1, label: categories.get(unit.category).label,
+          source: unit.list_no ? "List " + unit.list_no : "原书第 " + unit.source_print_page + " 页",
+          words: []
+        }]));
+        for (const word of data.words) byUnit.get(word.unit_id).words.push(word);
+        if (byUnit.size !== 160) throw new Error("词库单元数不匹配");
+        window.vocabBookUnits = Array.from(byUnit.values());
+        for (const unit of window.vocabBookUnits) unit.words.sort((a,b) => a.order_in_unit - b.order_in_unit);
+        window.vocabGroups = Array.from(categories.values());
+        window.V95_VOCAB_DATA = rows;
+        window.dispatchEvent(new Event("v147-vocab-ready"));
+        return rows;
+      }).finally(() => { pending = null; });
+    }
+    return pending;
   };
-  function idleLoad(){
-    if (typeof requestIdleCallback === "function") requestIdleCallback(function(){ window.__loadVocabData(); }, { timeout: 2600 });
-    else setTimeout(function(){ window.__loadVocabData(); }, 1800);
-  }
-  if (document.readyState === "complete") idleLoad();
-  else window.addEventListener("load", idleLoad, { once: true });
 })();
 </script>
 <script src="./knowledge-data.js?v=172"></script>
-<script src="./v95-features.js?v=181"></script>
+<script src="./v95-features.js?v=212"></script>
 <script src="./v96-split-notes.js?v=207"></script>
 <script src="./v97-freenote.js?v=178"></script>
   <script src="./v121-core.js?v=180"></script>
-  <script src="./v115-loop.js?v=207"></script>
+  <script src="./v115-loop.js?v=209"></script>
   <script src="./v123-plan-import.js?v=178"></script>
   <script src="./v149-suite.js?v=178"></script>
   <script src="./exam-vault.js?v=172"></script>
   <script src="./v152-upgrade.js?v=178"></script>
 <script src="./src/core/ui-hooks-post.js?v=208"></script>
-<script src="./guide-and-day2.js?v=205"></script>
+<script src="./guide-and-day2.js?v=209"></script>
 </body>
 </html>

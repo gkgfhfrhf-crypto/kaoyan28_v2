@@ -845,6 +845,7 @@
           else dataUrl = await readFileAsDataUrl(file);
           if (module === "words" && isText) {
             const txt = await v79ReadTextFile(file);
+            await window.__loadVocabData();
             wordN += v79MergeWords(v79ParseWords(txt));
           }
           await putExamFile({
@@ -915,9 +916,13 @@
       const st = v62W ? v62W.states : v62WLoad().states;
       const mastered = all.filter(x => ((st[x.w] || {}).st || 0) >= V62_IV.length).length;
       const learning = all.filter(x => { const s = st[x.w]; return s && s.st > 0 && s.st < V62_IV.length; }).length;
-      return { total: all.length, custom: d.words.length, mastered, learning };
+      return { total: all.length, custom: all.filter(x => x.c === "自传").length, mastered, learning };
     }
     function v79RenderAll() {
+      if (!window.V95_VOCAB_DATA && window.__loadVocabData) {
+        window.__loadVocabData().then(v79RenderAll).catch(() => showToast("词库未载入，请联网后重试"));
+      }
+      if (window.V95_VOCAB_DATA) v62RenderWord();
       if (!v62W) v62W = v62WLoad();
       const elBadge = document.getElementById("v79NavBadge");
       if (elBadge) elBadge.textContent = (v79Data().readings.length + v79Data().writings.length) + " 篇";
@@ -993,12 +998,12 @@
       const ws = v79WordStats();
       const idx = v62W ? Math.min(v62W.idx, v62W.queue.length) : 0;
       const totalQ = v62W ? v62W.queue.length : 0;
-      const nextW = v62W && v62W.queue[v62W.idx] ? v62W.queue[v62W.idx] : "";
+      const nextW = window.V95_VOCAB_DATA && v62W && v62W.queue[v62W.idx] ? v62W.queue[v62W.idx] : "";
       const rows = d.words.slice(0, 20).map(w => `<div class="flex items-center justify-between gap-2 rounded-lg border border-amber-100 bg-white px-2 py-1.5"><div class="min-w-0"><div class="text-[11px] font-bold text-[#7C2D12]">${escapeHtml(w.w)}</div><div class="text-[10px] text-slate-500 truncate">${escapeHtml(w.d || "未填释义")}</div></div><button type="button" data-v79-word-del="${w.id}" class="text-[10px] text-slate-400 hover:text-[#B91C1C] shrink-0">删</button></div>`).join("");
       box.className = "rounded-2xl border p-4 shadow-sm space-y-3";
       box.style.cssText = "background:#FFFBEB;border-color:#FDE68A";
       box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-2"><div><h2 class="text-base font-bold flex items-center gap-2" style="color:#B45309"><i data-lucide="book-open" class="w-4 h-4"></i>单词</h2><p class="text-[11px] text-slate-500 mt-0.5">内置 ${ws.total - ws.custom} 词 + 自传 ${ws.custom} 词 · 已掌握 ${ws.mastered} · 今日 ${idx}/${totalQ}</p></div><div class="flex gap-1.5"><button type="button" data-v79-toggle="words" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold" style="background:#B45309;color:#FFFBEB">＋ 上传单词</button><button type="button" data-v79-go-words class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-amber-300 bg-white text-[#B45309]">去背单词</button></div></div>
-        <div class="rounded-xl border border-amber-200 bg-white p-3 flex items-center justify-between gap-2"><div><div class="text-[10px] text-slate-400">下一个词</div><div class="text-lg font-black" style="color:#7C2D12">${nextW ? escapeHtml(nextW) : "今日已过完"}</div></div><div class="text-[10px] text-slate-500 text-right">单词卡在今日页<br>自动按 1/2/4/7/15/30/60 天回炉</div></div>
+        <div class="rounded-xl border border-amber-200 bg-white p-3 flex items-center justify-between gap-2"><div><div class="text-[10px] text-slate-400">下一个词</div><div class="text-lg font-black" style="color:#7C2D12">${nextW ? escapeHtml(nextW) : window.V95_VOCAB_DATA ? "今日已过完" : "等待词库加载"}</div></div><div class="text-[10px] text-slate-500 text-right">单词卡在今日页<br>自动按 1/2/4/7/15/30/60 天回炉</div></div>
         <div id="v79WordsForm" class="hidden rounded-xl border border-amber-200 bg-white p-3 space-y-2">
           <div class="text-[11px] font-bold text-[#B45309]">上传单词表 / 粘贴单词</div>
           <input id="v79WordFile" type="file" multiple accept=".txt,.csv,.md,.json,image/*,.pdf" class="hidden" />
@@ -1085,7 +1090,10 @@
     }
     function v79GoWords() {
       selectDate(v79TodayKey(), true);
-      setTimeout(() => { const el = document.getElementById("v62WordCard"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 120);
+      const card = document.getElementById("v62WordCard");
+      card.closest(".v17-card").style.setProperty("display", "block", "important");
+      v62RenderWord();
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     function v79JumpTask(tid) {
       selectDate(v79TodayKey(), true);
@@ -2319,6 +2327,7 @@
           const txt = (document.getElementById("v79WordText") || {}).value || "";
           const list = v79ParseWords(txt);
           if (!list.length) { showToast("没识别到英文单词，每行一个，词和释义用空格/逗号/Tab 分开"); return; }
+          try { await window.__loadVocabData(); } catch (_) { showToast("请联网载入词库后再导入"); return; }
           const n = v79MergeWords(list);
           if (document.getElementById("v79WordText")) document.getElementById("v79WordText").value = "";
           v79RenderAll();

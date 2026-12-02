@@ -3,6 +3,7 @@
     function renderTodayView() {
       const rec = SCHEDULE_MAP[appState.selectedDate];
       if (!rec) return;
+      DailyWords.render(rec.date);
       try { v52RenderTodayPanel(); } catch (e) {}
       renderMissedTasksPanel();
       renderCustomTasksList();
@@ -264,6 +265,7 @@
                 </h3>
                 ${task.detail ? `<p class="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(task.detail)}</p>` : ""}
 
+                ${task.id === "english" && DailyWords.calendar(rec.date) ? '<div class="dv-task"><strong>今日四单元</strong><div class="dv-actions"><button type="button" class="dv-btn" data-dv-open>背单词</button><a class="dv-secondary" target="_blank" rel="noopener" href="' + DailyWords.pdfUrl(rec.date) + '">打开当天单词 PDF ↗</a></div></div>' : ""}
                 ${splitSegmentsHtml}
                 ${examExtraHtml}
                 ${leisureHtml}
