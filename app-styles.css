@@ -1807,3 +1807,60 @@ html.dark article.v86-spotlight{box-shadow:0 0 0 3px #164E63,0 0 0 8px rgba(34,2
     background: rgba(15, 23, 42, 0.55) !important;
     border-color: rgba(148, 163, 184, 0.25);
   }
+
+  /* v216: 单词释义词性胶囊与重点义项高亮（支持点击手动标星） */
+  .v95-pos-tag {
+    display: inline-block;
+    padding: 0 5px;
+    margin-right: 4px;
+    border-radius: 5px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 0.82em;
+    font-weight: 800;
+    font-style: italic;
+    vertical-align: baseline;
+  }
+  .v95-sense-chip {
+    display: inline;
+    padding: 1px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .v95-sense-chip:hover {
+    background: #f1f5f9;
+  }
+  .v95-sense-chip.is-key-sense {
+    background: #fff7ed;
+    color: #9a3412;
+    font-weight: 700;
+    border-bottom: 1.5px solid #fdba74;
+  }
+  .v95-sense-chip.is-user-mark {
+    background: #fef08a;
+    color: #854d0e;
+    font-weight: 800;
+    border-bottom: 1.5px solid #eab308;
+  }
+  .v95-sense-sep {
+    color: #94a3b8;
+    margin: 0 2px;
+  }
+  html.dark-mode .v95-pos-tag,
+  html.dark .v95-pos-tag {
+    background: rgba(14, 165, 233, 0.22);
+    color: #7dd3fc;
+  }
+  html.dark-mode .v95-sense-chip.is-key-sense,
+  html.dark .v95-sense-chip.is-key-sense {
+    background: rgba(234, 88, 12, 0.22);
+    color: #fed7aa;
+    border-bottom-color: #fb923c;
+  }
+  html.dark-mode .v95-sense-chip.is-user-mark,
+  html.dark .v95-sense-chip.is-user-mark {
+    background: rgba(234, 179, 8, 0.3);
+    color: #fef08a;
+    border-bottom-color: #facc15;
+  }

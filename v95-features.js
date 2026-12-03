@@ -223,13 +223,152 @@
   }
   window.recordVocabAnswer = recordVocabAnswer;
 
+  function openInlinePdfViewer(url, title) {
+    var old = document.getElementById("v216PdfOverlay");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "v216PdfOverlay";
+    ov.className = "fixed inset-0 flex items-center justify-center p-2 sm:p-4";
+    ov.style.cssText = "z-index:9995;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)";
+    var sep = url.indexOf("?") >= 0 ? "&" : "?";
+    var src = url + sep + "v=216";
+    ov.innerHTML =
+      '<div style="width:min(1060px,96vw);height:min(92dvh,92vh);background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1.5px solid #cbd5e1">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;flex-shrink:0">' +
+          '<div style="font-size:13.5px;font-weight:800;color:#9a3412;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ' + esc(title || "单词 PDF 预览") + ' <span id="v216PdfMeta" style="font-weight:500;font-size:11.5px;color:#b45309;margin-left:6px">加载中…</span></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+            '<a href="' + esc(src) + '" download style="padding:5px 10px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-size:12px;font-weight:700;text-decoration:none">⬇ 下载</a>' +
+            '<a href="' + esc(src) + '" target="_blank" rel="noopener" style="padding:5px 10px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-size:12px;font-weight:700;text-decoration:none">↗ 新标签</a>' +
+            '<button type="button" id="v216PdfClose" style="padding:5px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:12px;font-weight:700;cursor:pointer">✕ 关闭</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="v216PdfBody" style="flex:1;overflow-y:auto;background:#e2e8f0;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch"></div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var closed = false;
+    var closeFn = function () { closed = true; ov.remove(); document.removeEventListener("keydown", onEsc); };
+    var onEsc = function (ev) { if (ev.key === "Escape") closeFn(); };
+    document.addEventListener("keydown", onEsc);
+    ov.addEventListener("click", function (ev) { if (ev.target === ov) closeFn(); });
+    var cb = document.getElementById("v216PdfClose");
+    if (cb) cb.onclick = closeFn;
+
+    var bodyEl = document.getElementById("v216PdfBody");
+    var metaEl = document.getElementById("v216PdfMeta");
+    if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") {
+      try {
+        if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.js";
+        }
+        window.pdfjsLib.getDocument(src).promise.then(function (pdf) {
+          if (closed) return;
+          if (metaEl) metaEl.textContent = "共 " + pdf.numPages + " 页";
+          var maxW = Math.min(920, (bodyEl.clientWidth || 860) - 24);
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var renderPage = function (num) {
+            if (closed || num > pdf.numPages) return;
+            pdf.getPage(num).then(function (page) {
+              if (closed) return;
+              var vp0 = page.getViewport({ scale: 1 });
+              var scale = maxW / vp0.width;
+              var vp = page.getViewport({ scale: scale * dpr });
+              var cv = document.createElement("canvas");
+              cv.width = Math.floor(vp.width);
+              cv.height = Math.floor(vp.height);
+              cv.style.cssText = "width:" + Math.floor(vp0.width * scale) + "px;height:" + Math.floor(vp0.height * scale) + "px;background:#fff;border-radius:8px;box-shadow:0 4px 16px rgba(15,23,42,.14);display:block";
+              bodyEl.appendChild(cv);
+              var ctx = cv.getContext("2d");
+              page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+                renderPage(num + 1);
+              });
+            });
+          };
+          renderPage(1);
+        }).catch(function () {
+          if (closed) return;
+          if (metaEl) metaEl.textContent = "";
+          bodyEl.style.padding = "0";
+          bodyEl.innerHTML = '<iframe src="' + esc(src) + '#view=FitH" style="flex:1;width:100%;height:100%;border:0;background:#fff"></iframe>';
+        });
+      } catch (_) {
+        bodyEl.style.padding = "0";
+        bodyEl.innerHTML = '<iframe src="' + esc(src) + '#view=FitH" style="flex:1;width:100%;height:100%;border:0;background:#fff"></iframe>';
+      }
+    } else {
+      if (metaEl) metaEl.textContent = "";
+      bodyEl.style.padding = "0";
+      bodyEl.innerHTML = '<iframe src="' + esc(src) + '#view=FitH" style="flex:1;width:100%;height:100%;border:0;background:#fff"></iframe>';
+    }
+  }
+  window.openInlineVocabPdf = openInlinePdfViewer;
+
+  document.addEventListener("click", function (e) {
+    var link = e.target && e.target.closest && e.target.closest('a[href*="vocab-pdf-v7/"]');
+    if (!link) return;
+    if (link.closest("#v216PdfOverlay")) return;
+    e.preventDefault();
+    openInlinePdfViewer(link.getAttribute("href"), (link.textContent || "").replace(/[↗\s]+$/g, "").trim());
+  });
+
   function rateWord(word, quality) {
+    var curRow = null;
+    if (state.vocabBackIdx >= 0 && state.vocabHistory[state.vocabBackIdx]) {
+      curRow = state.vocabHistory[state.vocabBackIdx];
+    } else {
+      var allNow = vocabList();
+      curRow = allNow.find(function (r) { return r[0] === word; }) || null;
+    }
+    if (curRow) {
+      if (!Array.isArray(state.vocabHistory)) state.vocabHistory = [];
+      if (state.vocabBackIdx >= 0) {
+        state.vocabBackIdx = -1;
+      } else {
+        var last = state.vocabHistory[state.vocabHistory.length - 1];
+        if (!last || last[0] !== curRow[0]) {
+          state.vocabHistory.push(curRow);
+          if (state.vocabHistory.length > 30) state.vocabHistory.shift();
+        }
+      }
+    }
     if (dailyDate) DailyWords.mark(dailyDate, word, quality >= 2);
     recordVocabAnswer(word, quality);
     state.vocabReveal = false;
     state.vocabDictInput = "";
     state.vocabDictMsg = "";
     renderHub();
+  }
+
+  var MEANING_MARK_KEY = "kaoyan28_v95_meaning_marks";
+  function getMeaningMarks() { return lsGet(MEANING_MARK_KEY, {}); }
+  function toggleMeaningMark(word, segIdx) {
+    var marks = getMeaningMarks();
+    var arr = Array.isArray(marks[word]) ? marks[word].slice() : [];
+    var pos = arr.indexOf(segIdx);
+    if (pos >= 0) arr.splice(pos, 1);
+    else arr.push(segIdx);
+    if (arr.length) marks[word] = arr;
+    else delete marks[word];
+    lsSet(MEANING_MARK_KEY, marks);
+    renderHub();
+  }
+
+  function formatVocabMeaning(word, meaningStr) {
+    var raw = String(meaningStr || "").trim();
+    if (!raw) return "";
+    var marks = getMeaningMarks();
+    var userSet = new Set(Array.isArray(marks[word]) ? marks[word] : []);
+    // Split by Chinese/English semicolon while keeping pos tags clearly highlighted
+    var parts = raw.split(/[；;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!parts.length) return esc(raw);
+    return parts.map(function (seg, idx) {
+      var isUser = userSet.has(idx);
+      var isAutoKey = (idx === 0);
+      var segHtml = esc(seg).replace(/\b(vt|vi|adj|adv|prep|conj|pron|num|art|aux|int|n|v|a)\./gi,
+        '<span class="v95-pos-tag">$1.</span>');
+      var cls = "v95-sense-chip" + (isUser ? " is-user-mark" : (isAutoKey ? " is-key-sense" : ""));
+      var star = isUser ? "★ " : "";
+      return '<span class="' + cls + '" data-v95-mmark="' + esc(word) + '::' + idx + '" title="点击标记/取消重点释义">' + star + segHtml + '</span>';
+    }).join('<span class="v95-sense-sep">；</span>');
   }
 
   function renderVocab() {
@@ -251,9 +390,9 @@
       html += '<div class="v95-tabs"><button class="v95-tab '+(dailyDate?'active':'')+'" data-v95="scope:daily">当天任务 · 单元 '+first+'–'+(first+3)+'</button><button class="v95-tab '+(!dailyDate?'active':'')+'" data-v95="scope:all">全局 · 所有单词</button></div>';
     }
     if (dailyDate) {
-      html += '<p style="margin:8px 0 14px"><a class="v95-btn" target="_blank" rel="noopener" href="' + DailyWords.pdfUrl(dailyDate) + '">打开当天四单元 PDF ↗</a></p>';
+      html += '<p style="margin:8px 0 14px;display:flex;flex-wrap:wrap;gap:8px"><a class="v95-btn" target="_blank" rel="noopener" href="' + DailyWords.pdfUrl(dailyDate) + '">打开当天四单元 PDF ↗</a><button type="button" class="v95-btn ok" data-v95="print-vocab-marked">🖨️ 导出带重点标记 PDF</button></p>';
     } else {
-      html += '<div style="margin:8px 0 14px"><a class="v95-btn" href="./vocab-pdf-v7/all.pdf" target="_blank" rel="noopener">打开全库 PDF · 6026 词 ↗</a>';
+      html += '<div style="margin:8px 0 14px"><a class="v95-btn" href="./vocab-pdf-v7/all.pdf" target="_blank" rel="noopener">打开全库 PDF · 6026 词 ↗</a> <button type="button" class="v95-btn ok" data-v95="print-vocab-marked">🖨️ 导出当前筛选带重点标记 PDF</button>';
       html += '<details><summary style="cursor:pointer;padding:8px 0">按分类、单元打开 PDF</summary>';
       const groups = new Map();
       for (const unit of window.vocabBookUnits) {
@@ -305,20 +444,32 @@
         var r = srs[it[0]];
         var stBadge = r ? (r.mastered ? '<span class="v95-pill" style="background:#dcfce7;color:#166534">已斩</span>' : '<span class="v95-pill">复习×' + r.reviews + '</span>') : '';
         html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:13px">';
-        html += '<div><b>' + esc(it[0]) + '</b> <span style="color:#64748b;font-size:12px">' + esc(it[1]) + '</span> <span class="v95-pill" style="background:#f1f5f9;color:#475569">' + esc(it[3]) + '</span> ' + stBadge + '<div style="font-size:12px;color:#334155;margin-top:2px">' + esc(it[2]) + '</div></div>';
+        html += '<div><b>' + esc(it[0]) + '</b> <span style="color:#64748b;font-size:12px">' + esc(it[1]) + '</span> <span class="v95-pill" style="background:#f1f5f9;color:#475569">' + esc(it[3]) + '</span> ' + stBadge + '<div style="font-size:12.5px;color:#334155;margin-top:4px;line-height:1.7">' + formatVocabMeaning(it[0], it[2]) + '</div></div>';
         html += '<button class="v95-btn" data-v95-speak="' + esc(it[0]) + '">🔊</button></div>';
       });
       html += '</div>';
-    } else if (queue.length === 0) {
-      html += '<div style="text-align:center;padding:30px;color:#0d9488;font-weight:700">🎉 今日该分组的复习词与新词已全部完成！</div>';
+    } else if (queue.length === 0 && !(state.vocabBackIdx >= 0 && state.vocabHistory && state.vocabHistory[state.vocabBackIdx])) {
+      html += '<div style="text-align:center;padding:30px;color:#0d9488;font-weight:700">🎉 今日该分组的复习词与新词已全部完成！';
+      if (state.vocabHistory && state.vocabHistory.length) {
+        html += '<div style="margin-top:12px"><button class="v95-btn" data-v95="vprev">← 回看上一个单词</button></div>';
+      }
+      html += '</div>';
     } else {
-      var cur = queue[state.vocabIdx % queue.length];
+      var isBack = (state.vocabBackIdx >= 0 && state.vocabHistory && state.vocabHistory[state.vocabBackIdx]);
+      var cur = isBack ? state.vocabHistory[state.vocabBackIdx] : queue[state.vocabIdx % queue.length];
       var isDict = state.vocabMode === "dictation";
+      var canPrev = Boolean(state.vocabHistory && state.vocabHistory.length && (!isBack || state.vocabBackIdx > 0));
       html += '<div style="border:1px solid #e0e7ff;background:#f8fafc;border-radius:14px;padding:20px;text-align:center">';
-      html += '<div style="margin-bottom:8px"><span class="v95-pill">' + esc(cur[3]) + '</span> <span style="font-size:12px;color:#64748b;margin-left:6px">今日队列剩余 ' + queue.length + ' 词</span></div>';
-      if (isDict && !state.vocabReveal) {
+      html += '<div style="margin-bottom:8px"><span class="v95-pill">' + esc(cur[3]) + '</span> ';
+      if (isBack) {
+        html += '<span class="v95-pill" style="background:#fef3c7;color:#92400e">正在回看第 ' + (state.vocabBackIdx + 1) + '/' + state.vocabHistory.length + ' 个历史词</span>';
+      } else {
+        html += '<span style="font-size:12px;color:#64748b;margin-left:6px">今日队列剩余 ' + queue.length + ' 词</span>';
+      }
+      html += '</div>';
+      if (isDict && !state.vocabReveal && !isBack) {
         html += '<div style="font-size:20px;font-weight:700;color:#4f46e5;margin:10px 0">🎧 点击朗读听写拼写</div>';
-        html += '<div style="font-size:14px;color:#334155;margin-bottom:10px">提示释义：' + esc(cur[2]) + '</div>';
+        html += '<div style="font-size:14px;color:#334155;margin-bottom:10px;line-height:1.8">提示释义：' + formatVocabMeaning(cur[0], cur[2]) + '</div>';
         html += '<div style="display:flex;justify-content:center;gap:8px;margin-bottom:10px">';
         html += '<button class="v95-btn pri" data-v95-speak="' + esc(cur[0]) + '">🔊 朗读单词</button>';
         html += '<button class="v95-btn" data-v95-shadow="' + esc(cur[0]) + '">🔁 慢速跟读×2</button></div>';
@@ -329,13 +480,17 @@
       } else {
         html += '<div style="font-size:30px;font-weight:800;color:#0f172a;letter-spacing:.3px">' + esc(cur[0]) + '</div>';
         html += '<div style="font-size:14px;color:#64748b;margin:4px 0 10px">' + esc(cur[1]) + ' <button class="v95-btn" data-v95-speak="' + esc(cur[0]) + '">🔊 朗读</button> <button class="v95-btn" data-v95-shadow="' + esc(cur[0]) + '">🔁 跟读×2</button></div>';
-        if (state.vocabReveal || isDict) {
-          html += '<div style="font-size:15px;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:10px auto;max-width:540px">' + esc(cur[2]) + '</div>';
+        if (state.vocabReveal || isDict || isBack) {
+          html += '<div style="font-size:15px;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:10px auto;max-width:560px;line-height:1.9">' + formatVocabMeaning(cur[0], cur[2]) + '<div style="font-size:11px;color:#94a3b8;margin-top:6px">💡 核心义项已自动高亮；点击任意释义可手动标星重点（自动保存）</div></div>';
         } else {
           html += '<button class="v95-btn pri" data-v95="vreveal">显示中文释义</button>';
         }
       }
       html += '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px">';
+      html += '<button class="v95-btn" data-v95="vprev"' + (canPrev ? '' : ' disabled style="opacity:.45;cursor:not-allowed"') + '>← 上一个</button>';
+      if (isBack) {
+        html += '<button class="v95-btn pri" data-v95="vreturn">回到当前 →</button>';
+      }
       html += '<button class="v95-btn err" data-v95="vrate:0:' + esc(cur[0]) + '">不认识(明重来)</button>';
       html += '<button class="v95-btn warn" data-v95="vrate:1:' + esc(cur[0]) + '">模糊(1天后)</button>';
       html += '<button class="v95-btn ok" data-v95="vrate:2:' + esc(cur[0]) + '">认识(SRS推进)</button>';
@@ -1174,14 +1329,60 @@
     var bl = e.target.closest && e.target.closest("[data-v95-blank]");
     if (bl) { bl.classList.toggle("shown"); return; }
 
+    var mm = e.target.closest && e.target.closest("[data-v95-mmark]");
+    if (mm) {
+      var mp = mm.getAttribute("data-v95-mmark").split("::");
+      toggleMeaningMark(mp[0], Number(mp[1]));
+      return;
+    }
+
     var el = e.target.closest && e.target.closest("[data-v95]");
     if (!el) return;
     var act = el.getAttribute("data-v95");
     if (act.indexOf("subtab:") === 0) { state.subtab = act.slice(7); renderHub(); }
-    else if (act.indexOf("vmode:") === 0) { state.vocabMode = act.slice(6); state.vocabReveal = false; state.vocabDictMsg = ""; renderHub(); }
+    else if (act.indexOf("vmode:") === 0) { state.vocabMode = act.slice(6); state.vocabReveal = false; state.vocabDictMsg = ""; state.vocabBackIdx = -1; renderHub(); }
     else if (act === "retry-vocab") { loadFailed = false; renderHub(); }
-    else if (act === "scope:daily" || act === "scope:all") { setScope(act === "scope:daily" ? appState.selectedDate : ""); renderHub(); }
+    else if (act === "scope:daily" || act === "scope:all") { state.vocabHistory = []; state.vocabBackIdx = -1; setScope(act === "scope:daily" ? appState.selectedDate : ""); renderHub(); }
     else if (act === "vreveal") { state.vocabReveal = true; renderHub(); }
+    else if (act === "vprev") {
+      if (state.vocabHistory && state.vocabHistory.length) {
+        if (state.vocabBackIdx < 0) state.vocabBackIdx = state.vocabHistory.length - 1;
+        else if (state.vocabBackIdx > 0) state.vocabBackIdx--;
+        state.vocabReveal = true;
+        renderHub();
+      }
+    }
+    else if (act === "vreturn") { state.vocabBackIdx = -1; state.vocabReveal = false; renderHub(); }
+    else if (act === "print-vocab-marked") {
+      var listP = vocabList();
+      var titleP = "考研英语 6026 词 · 重点标记版";
+      if (dailyDate) {
+        var selSet = new Set(DailyWords.deck(dailyDate).all);
+        listP = listP.filter(function (r) { return selSet.has(r[0]); });
+        var calP = DailyWords.calendar(dailyDate);
+        if (calP) titleP = "当天四单元（单元 " + (calP.start + 1) + "–" + (calP.start + 4) + "）· 重点标记版";
+      } else if (state.vocabTier !== "all") {
+        listP = listP.filter(function (r) { return String(r[4]) === String(state.vocabTier); });
+      }
+      var rowsHtml = listP.slice(0, 400).map(function (it, idx) {
+        return '<tr><td style="padding:5px 6px;border-bottom:1px solid #e2e8f0;color:#64748b;width:36px">' + (idx + 1) + '</td>' +
+          '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;font-weight:800;width:150px">' + esc(it[0]) + '</td>' +
+          '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;line-height:1.65">' + formatVocabMeaning(it[0], it[2]) + '</td></tr>';
+      }).join("");
+      var printHtml = '<div style="-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:system-ui,-apple-system,sans-serif;padding:12px">' +
+        '<h2 style="margin:0 0 6px;font-size:16px">' + esc(titleP) + '（共 ' + Math.min(listP.length, 400) + ' 词）</h2>' +
+        '<div style="font-size:11px;color:#64748b;margin-bottom:10px">暖橙底纹 = 核心义项自动高亮 · 黄色荧光笔 ★ = 个人手动标记重点</div>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:12.5px">' + rowsHtml + '</table></div>';
+      var pa = document.getElementById("v62PrintArea");
+      if (pa) {
+        pa.innerHTML = printHtml;
+        document.body.classList.add("v62-printing");
+        window.print();
+        setTimeout(function () { document.body.classList.remove("v62-printing"); }, 500);
+      } else {
+        window.print();
+      }
+    }
     else if (act.indexOf("vrate:") === 0) { var ps = act.split(":"); rateWord(ps.slice(2).join(":"), Number(ps[1])); }
     else if (act.indexOf("dict-check:") === 0) {
       var target = act.slice(11).trim().toLowerCase();

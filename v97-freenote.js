@@ -471,13 +471,45 @@
   function printNotebook() {
     var b = curBook(); if (!b) return;
     Promise.all(b.pages.map(renderPageToDataUrl)).then(function (urls) {
-      var w = window.open("", "_blank");
-      if (!w) { toast("请允许浏览器弹窗后再导出 PDF"); return; }
-      var pgHtml = urls.map(function (u) {
-        return '<div style="page-break-after:always;text-align:center"><img src="' + u + '" style="width:100%;max-width:794px;border:1px solid #e2e8f0"></div>';
+      var old = document.getElementById("v97InlinePrintOverlay");
+      if (old) old.remove();
+      var pgHtml = urls.map(function (u, i) {
+        return '<div style="page-break-after:always;text-align:center;margin-bottom:14px"><div style="font-size:11px;color:#64748b;margin-bottom:4px">第 ' + (i + 1) + ' / ' + urls.length + ' 页</div><img src="' + u + '" style="width:100%;max-width:794px;border:1px solid #cbd5e1;border-radius:8px;background:#fff"></div>';
       }).join("");
-      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(b.name) + '</title><style>@media print{.np{display:none}}body{margin:0;padding:16px;background:#fff}</style></head><body><div class="np" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 16px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">🖨️ 立即打印 / 另存为 PDF</button></div>' + pgHtml + '</body></html>');
-      w.document.close();
+      var ov = document.createElement("div");
+      ov.id = "v97InlinePrintOverlay";
+      ov.className = "fixed inset-0 flex items-center justify-center p-2 sm:p-4";
+      ov.style.cssText = "z-index:9996;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)";
+      ov.innerHTML =
+        '<div style="width:min(880px,96vw);height:min(90dvh,90vh);background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1.5px solid #cbd5e1">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#eef2ff;border-bottom:1px solid #c7d2fe;flex-shrink:0">' +
+            '<div style="font-size:13.5px;font-weight:800;color:#3730a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🖨️ 自由笔记预览 · ' + esc(b.name) + '（共 ' + urls.length + ' 页）</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+              '<button type="button" id="v97InlineDoPrint" style="padding:6px 14px;border-radius:8px;background:#4f46e5;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer">🖨️ 立即打印 / 存 PDF</button>' +
+              '<button type="button" id="v97InlineClosePrint" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:12px;font-weight:700;cursor:pointer">✕ 关闭</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="flex:1;overflow-y:auto;background:#f1f5f9;padding:14px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch">' + pgHtml + '</div>' +
+        '</div>';
+      document.body.appendChild(ov);
+      var closeFn = function () { ov.remove(); document.removeEventListener("keydown", onEsc); };
+      var onEsc = function (ev) { if (ev.key === "Escape") closeFn(); };
+      document.addEventListener("keydown", onEsc);
+      ov.addEventListener("click", function (ev) { if (ev.target === ov) closeFn(); });
+      var cBtn = document.getElementById("v97InlineClosePrint");
+      if (cBtn) cBtn.onclick = closeFn;
+      var pBtn = document.getElementById("v97InlineDoPrint");
+      if (pBtn) pBtn.onclick = function () {
+        var pa = document.getElementById("v62PrintArea");
+        if (pa) {
+          pa.innerHTML = '<div style="padding:8px">' + pgHtml + '</div>';
+          document.body.classList.add("v62-printing");
+          window.print();
+          setTimeout(function () { document.body.classList.remove("v62-printing"); }, 500);
+        } else {
+          window.print();
+        }
+      };
     });
   }
 
