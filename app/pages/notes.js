@@ -1,0 +1,90 @@
+/* 28考研打卡 2.0 · 顶栏独立「自由笔记」工作台（兼容原有 kaoyan28_freenote_db_v97） */
+import { esc, uid } from "../core/utils.js";
+import { showToast } from "../core/modal.js";
+
+const DB_NAME = "kaoyan28_freenote_db_v97";
+const STORE = "notebooks";
+
+function openNoteDb() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function getAllNotes() {
+  try {
+    const db = await openNoteDb();
+    return await new Promise(res => {
+      const r = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+      r.onsuccess = () => { db.close(); res(r.result || []); };
+      r.onerror = () => { db.close(); res([]); };
+    });
+  } catch (_) { return []; }
+}
+
+async function putNote(nb) {
+  const db = await openNoteDb();
+  return new Promise(res => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(nb);
+    tx.oncomplete = () => { db.close(); res(true); };
+    tx.onerror = () => { db.close(); res(false); };
+  });
+}
+
+let activeId = null;
+
+export async function renderNotesPage(host) {
+  const books = await getAllNotes();
+  books.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (!activeId && books.length) activeId = books[0].id;
+  const cur = books.find(b => b.id === activeId) || null;
+
+  host.innerHTML = `
+    <div class="grid-2" style="grid-template-columns:260px minmax(0,1fr);align-items:start">
+      <div class="card" style="padding:12px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <strong style="font-size:13.5px">📓 我的笔记本 (${books.length})</strong>
+          <button id="btnNewNote" type="button" class="btn sm pri">+ 新建</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          ${books.length ? books.map(b => `
+            <button type="button" class="btn sm ${b.id === cur?.id ? "pri" : ""}" style="justify-content:flex-start" data-pick-nb="${esc(b.id)}">${esc(b.title || "未命名笔记")}</button>
+          `).join("") : `<div class="card-sub">暂无笔记，点「+ 新建」开始记录。</div>`}
+        </div>
+      </div>
+
+      <div class="card">
+        ${cur ? `
+          <div class="card-hd">
+            <input id="inpNbTitle" class="input" style="font-weight:800;font-size:15px;flex:1" value="${esc(cur.title || "")}" />
+            <button id="btnSaveNb" type="button" class="btn sm pri">💾 保存</button>
+          </div>
+          <textarea id="inpNbBody" class="textarea" rows="18" placeholder="自由记录公式推导、错题总结或灵感…">${esc(cur.text || (cur.pages?.[0]?.text || ""))}</textarea>
+        ` : `<div style="text-align:center;padding:48px;color:var(--text-muted)">请在左侧新建或选择一本笔记</div>`}
+      </div>
+    </div>
+  `;
+
+  host.querySelector("#btnNewNote").addEventListener("click", async () => {
+    const nb = { id: uid("fn"), title: "新笔记 " + new Date().toLocaleDateString("zh-CN"), subject: "general", text: "", pages: [{ id: uid("pg"), text: "" }], updatedAt: Date.now() };
+    await putNote(nb);
+    activeId = nb.id;
+    renderNotesPage(host);
+  });
+  host.querySelectorAll("[data-pick-nb]").forEach(b => b.addEventListener("click", () => { activeId = b.dataset.pickNb; renderNotesPage(host); }));
+  host.querySelector("#btnSaveNb")?.addEventListener("click", async () => {
+    if (!cur) return;
+    cur.title = host.querySelector("#inpNbTitle").value.trim() || "未命名笔记";
+    cur.text = host.querySelector("#inpNbBody").value;
+    cur.updatedAt = Date.now();
+    await putNote(cur);
+    showToast("笔记已保存至本机 IndexedDB");
+    renderNotesPage(host);
+  });
+}

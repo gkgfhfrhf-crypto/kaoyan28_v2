@@ -1,9 +1,9 @@
 /* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v218";
-const STATIC_CACHE = "kaoyan28-static-v12";
+const APP_CACHE = "kaoyan28-app-v220";
+const STATIC_CACHE = "kaoyan28-static-v13";
 
 // 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
-const STATIC_RE = /\/(?:exam-vault|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\/6026[^/]*\.json$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
+const STATIC_RE = /\/(?:exam-vault(?:-meta|-sealed)?|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\/6026[^/]*\.json$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -28,13 +28,6 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
-
-async function notifyAppUpdated() {
-  try {
-    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of cs) c.postMessage({ type: "APP_UPDATED" });
-  } catch (_) {}
-}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;

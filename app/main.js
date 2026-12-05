@@ -1,0 +1,241 @@
+/* 28考研打卡 2.0 · 主入口与路由调度器 */
+import { daysUntil, downloadText, esc, EXAM_DATE, todayIso } from "./core/utils.js";
+import { lsGet, lsSet, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
+import { openModal, showToast } from "./core/modal.js";
+import { openAutoGradeModal } from "./core/auto-grade.js";
+import { exportLocalBackup, openImportBackupModal, openSyncModal } from "./core/sync.js";
+import { timerEngine } from "./core/timer.js";
+import { applyParticlesState, mountGlobalParticles, mountTopbarParticles, openExamCountdownFullscreen, toggleParticles } from "./core/effects.js";
+
+import { renderTodayPage } from "./pages/today.js";
+import { listAllPracticeItems, openPracticeItem, renderPracticePage } from "./pages/practice.js";
+import { renderVocabPage } from "./pages/vocab.js";
+import { renderResourcesPage } from "./pages/resources.js";
+import { renderSubjectPage } from "./pages/subjects.js";
+import { renderExtExamsPage, renderStandardExamsPage } from "./pages/exams.js";
+import { renderTimerPage } from "./pages/timer.js";
+import { renderCalendarPage } from "./pages/calendar.js";
+import { renderRetestPage } from "./pages/retest.js";
+import { renderNotesPage } from "./pages/notes.js";
+import { renderPlotterPage } from "./pages/plotter.js";
+
+let currentMode = "checkin"; // checkin | plotter | notes
+let currentRoute = "today";
+
+const mainView = document.getElementById("mainView");
+const workspace = document.querySelector(".workspace");
+const sidebar = document.getElementById("sidebar");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+
+function applyTheme(dark) {
+  document.documentElement.classList.toggle("dark", Boolean(dark));
+  document.documentElement.classList.toggle("dark-mode", Boolean(dark));
+  lsSet(THEME_KEY, Boolean(dark));
+}
+applyTheme(lsGet(THEME_KEY, false));
+
+// 启动全局星尘粒子 + 原版顶栏星尘粒子
+mountGlobalParticles();
+mountTopbarParticles(document.getElementById("mainTopbar"));
+applyParticlesState();
+if (window.lucide && typeof window.lucide.createIcons === "function") {
+  window.lucide.createIcons();
+}
+
+async function refreshBadges() {
+  const cd = document.getElementById("topCountdownText");
+  if (cd) cd.textContent = `距28初试 ${daysUntil(EXAM_DATE)} 天`;
+  const dot = document.getElementById("syncStatusDot");
+  if (dot) {
+    let hasSync = false;
+    try { const cfg = JSON.parse(localStorage.getItem("kaoyan28_sync_cfg_v1") || "null"); hasSync = Boolean(cfg && cfg.token && cfg.gistId); } catch {}
+    dot.classList.toggle("is-synced", hasSync);
+  }
+  const list = await listAllPracticeItems();
+  const pb = document.getElementById("badgePracticeCnt");
+  if (pb) pb.textContent = String(list.length);
+}
+
+async function renderCurrent() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  mainView.style.animation = "none";
+  void mainView.offsetWidth;
+  mainView.style.animation = "";
+
+  if (currentMode === "plotter") {
+    workspace.classList.add("is-full");
+    await renderPlotterPage(mainView);
+    return;
+  }
+  if (currentMode === "notes") {
+    workspace.classList.add("is-full");
+    await renderNotesPage(mainView);
+    return;
+  }
+
+  workspace.classList.remove("is-full");
+  document.body.setAttribute("data-subject-theme", currentRoute.startsWith("subject:") ? currentRoute.split(":")[1] : "");
+  document.body.setAttribute("data-route-theme", currentRoute.startsWith("subject:") ? "" : currentRoute);
+  if (currentRoute === "today") await renderTodayPage(mainView, navigate);
+  else if (currentRoute === "vocab") await renderVocabPage(mainView);
+  else if (currentRoute === "practice") await renderPracticePage(mainView, refreshBadges);
+  else if (currentRoute.startsWith("subject:")) await renderSubjectPage(mainView, currentRoute.split(":")[1], navigate);
+  else if (currentRoute === "exams") renderStandardExamsPage(mainView);
+  else if (currentRoute === "ext-exams") renderExtExamsPage(mainView);
+  else if (currentRoute === "timer") renderTimerPage(mainView, navigate);
+  else if (currentRoute === "resources") await renderResourcesPage(mainView);
+  else if (currentRoute === "calendar") renderCalendarPage(mainView, navigate);
+  else if (currentRoute === "retest") renderRetestPage(mainView, navigate);
+  refreshBadges();
+}
+
+export function navigate(route) {
+  currentMode = "checkin";
+  currentRoute = route;
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === "checkin"));
+  document.querySelectorAll("[data-route]").forEach(b => b.classList.toggle("is-active", b.dataset.route === route));
+  sidebar.classList.remove("is-open");
+  sidebarBackdrop.classList.add("hidden");
+  renderCurrent();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === mode));
+  renderCurrent();
+}
+
+// 顶栏模式与导航事件
+document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+document.querySelectorAll("[data-route]").forEach(b => b.addEventListener("click", () => navigate(b.dataset.route)));
+document.getElementById("btnBrandHome").addEventListener("click", () => navigate("today"));
+document.getElementById("miniTimerPill").addEventListener("click", () => navigate("timer"));
+document.getElementById("btnThemeToggle").addEventListener("click", () => applyTheme(!document.documentElement.classList.contains("dark")));
+
+document.getElementById("btnToggleSidebar").addEventListener("click", () => {
+  sidebar.classList.toggle("is-open");
+  sidebarBackdrop.classList.toggle("hidden", !sidebar.classList.contains("is-open"));
+});
+sidebarBackdrop.addEventListener("click", () => {
+  sidebar.classList.remove("is-open");
+  sidebarBackdrop.classList.add("hidden");
+});
+
+// 设置下拉菜单
+const settingsBtn = document.getElementById("btnSettingsMenu");
+const settingsMenu = document.getElementById("settingsDropdown");
+settingsBtn.addEventListener("click", e => { e.stopPropagation(); settingsMenu.classList.toggle("hidden"); });
+document.addEventListener("click", () => settingsMenu.classList.add("hidden"));
+settingsMenu.addEventListener("click", e => {
+  const act = e.target.closest("[data-action]")?.dataset.action;
+  if (!act) return;
+  settingsMenu.classList.add("hidden");
+  if (act === "open-sync") openSyncModal(renderCurrent);
+  else if (act === "export-backup") exportLocalBackup();
+  else if (act === "import-backup") openImportBackupModal(renderCurrent);
+  else if (act === "export-plan-all") {
+    downloadText(`28考研全周期安排_${todayIso()}.json`, JSON.stringify(SCHEDULE_DAYS, null, 2));
+    showToast("已导出全部 391 天安排");
+  } else if (act === "export-plan-from-today") {
+    const t = todayIso();
+    downloadText(`28考研安排_今日起_${t}.json`, JSON.stringify(SCHEDULE_DAYS.filter(d => d.date >= t), null, 2));
+    showToast("已导出今日起精简安排");
+  } else if (act === "toggle-particles") {
+    const on = toggleParticles();
+    showToast(on ? "✨ 已开启星尘粒子特效" : "已切换省电模式（关闭星尘粒子特效）");
+  }
+});
+
+// 分屏速记草稿板
+const splitBtn = document.getElementById("btnSplitPane");
+const splitDrawer = document.getElementById("splitDrawer");
+const splitNotes = document.getElementById("splitNotesArea");
+if (splitNotes) {
+  splitNotes.value = lsGet("kaoyan28_v2_split_notes", "");
+  splitNotes.addEventListener("input", () => lsSet("kaoyan28_v2_split_notes", splitNotes.value));
+}
+function toggleSplit(force) {
+  const open = typeof force === "boolean" ? force : splitDrawer.classList.contains("hidden");
+  splitDrawer.classList.toggle("hidden", !open);
+  workspace.classList.toggle("has-split", open);
+  splitBtn.classList.toggle("is-active", open);
+}
+splitBtn.addEventListener("click", () => toggleSplit());
+document.getElementById("btnSplitClose").addEventListener("click", () => toggleSplit(false));
+document.getElementById("btnSplitClear").addEventListener("click", () => {
+  if (!splitNotes.value || confirm("清空分屏速记草稿内容？")) {
+    splitNotes.value = "";
+    lsSet("kaoyan28_v2_split_notes", "");
+  }
+});
+
+// 全局搜索 (Ctrl+K)
+async function openGlobalSearch() {
+  const prac = await listAllPracticeItems();
+  openModal({
+    title: "🔍 全局搜索（课表 / 自由练习库 / 考卷）",
+    wide: true,
+    bodyHtml: `
+      <input id="inpGs" class="input" style="width:100%;margin-bottom:10px" placeholder="输入关键词搜索…" autofocus />
+      <div id="gsHits" class="task-list" style="max-height:360px;overflow-y:auto"></div>
+    `,
+    onMount(wrap, close) {
+      const inp = wrap.querySelector("#inpGs");
+      const box = wrap.querySelector("#gsHits");
+      const run = () => {
+        const q = inp.value.trim().toLowerCase();
+        if (!q) { box.innerHTML = `<div class="card-sub">请输入关键词…</div>`; return; }
+        const hits = [];
+        for (const p of prac) {
+          if ((p.title + p.name).toLowerCase().includes(q)) hits.push({ tag: "自由练习库", title: p.title, fn: () => openPracticeItem(p) });
+        }
+        for (const d of SCHEDULE_DAYS) {
+          for (const t of d.tasks) {
+            if ((t.title + t.detail).toLowerCase().includes(q)) {
+              hits.push({ tag: d.date, title: t.title, fn: () => { store.setDate(d.date); navigate("today"); } });
+            }
+          }
+          if (hits.length >= 30) break;
+        }
+        box.innerHTML = hits.length ? hits.slice(0, 30).map((h, i) => `
+          <button type="button" class="btn sm" style="justify-content:space-between" data-gshit="${i}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.title)}</span>
+            <span class="badge">${esc(h.tag)}</span>
+          </button>
+        `).join("") : `<div class="card-sub">未找到匹配结果</div>`;
+        box.querySelectorAll("[data-gshit]").forEach(b => b.addEventListener("click", () => {
+          close();
+          hits[Number(b.dataset.gshit)].fn();
+        }));
+      };
+      inp.addEventListener("input", run);
+      run();
+    }
+  });
+}
+document.getElementById("btnTopAutoGrade").addEventListener("click", () => openAutoGradeModal());
+document.getElementById("topCountdownPill").addEventListener("click", () => openExamCountdownFullscreen());
+document.getElementById("btnGlobalSearch").addEventListener("click", openGlobalSearch);
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openGlobalSearch(); }
+});
+
+window.addEventListener("kaoyan28:timer-done", e => {
+  const d = e.detail || {};
+  const label = typeof d === "string" ? d : (d.label || "计时结束");
+  if (d.autoDone && d.focusTask?.date && d.focusTask?.id) {
+    store.toggleTask(d.focusTask.date, d.focusTask.id, true);
+    showToast(`⏱️ 计时完成：${label}（已自动勾选完成）`);
+    if (currentRoute === "today") renderCurrent();
+  } else {
+    showToast(`⏱️ 计时完成：${label}`);
+  }
+});
+timerEngine.syncMiniPill();
+renderCurrent();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
