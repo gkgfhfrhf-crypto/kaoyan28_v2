@@ -122,7 +122,9 @@
           if (!db.objectStoreNames.contains("notebooks")) { db.close(); return; }
           var tx = db.transaction("notebooks", "readonly");
           var r = tx.objectStore("notebooks").getAll();
-          r.onsuccess = function () { fnBooksCache = r.result || []; db.close(); };
+          r.onsuccess = function () { fnBooksCache = r.result || []; db.close();
+            const input = $("#globalSearchInput");
+            if (input?.value && input.getClientRects().length) renderV115GlobalHits(input.value); };
           r.onerror = function () { db.close(); };
         } catch (e) { try { db.close(); } catch (e2) {} }
       };
@@ -182,15 +184,19 @@
     if (!voc.length && typeof window.__loadVocabData === "function") {
       window.__loadVocabData().catch(function () { /* 其他搜索结果仍可用，下次输入时重试。 */ });
     }
-    var vc = 0;
-    for (var i = 0; i < voc.length && vc < 10; i++) {
+    var vocabHits = [];
+    var exactWord = null;
+    for (var i = 0; i < voc.length; i++) {
       var v = voc[i];
       var vw = Array.isArray(v) ? String(v[0] || "") : String((v && v.w) || "");
       var vp = Array.isArray(v) ? String(v[1] || "") : String((v && v.p) || "");
       var vm = Array.isArray(v) ? String(v[2] || "") : String((v && v.m) || "");
       if ((vw + " " + vm).toLowerCase().indexOf(q) >= 0) {
-        vc++;
-        hits.push({ cat: "vocab", tag: "📚 6026词库", title: vw + (vp ? " /" + vp + "/" : ""), sub: vm, go: "v95:vocab" });
+        if (vw.toLowerCase() !== q && vocabHits.length >= 10) continue;
+        const hit = { cat: "vocab", tag: "📚 6026词库", title: vw + (vp ? " /" + vp + "/" : ""), sub: vm, go: "v95:vocab" };
+        if (vw.toLowerCase() === q) exactWord = hit;
+        else vocabHits.push(hit);
+        if (exactWord && vocabHits.length >= 10) break;
       }
     }
 
@@ -210,6 +216,8 @@
       }
     });
 
+    if (exactWord) hits.unshift(exactWord);
+    hits.push(...vocabHits.slice(0, exactWord ? 9 : 10));
     if (!hits.length) return;
     var filtered = gsCat === "all" ? hits : hits.filter(function (h) { return h.cat === gsCat; });
     var wrap = document.createElement("div");
@@ -229,7 +237,8 @@
     });
     h += '</div>';
     wrap.innerHTML = h;
-    box.insertBefore(wrap, box.firstChild);
+    if (hits.every(hit => hit.cat === "vocab") && !exactWord) box.appendChild(wrap);
+    else box.insertBefore(wrap, box.firstChild);
     } finally {
       _v115GsRendering = false;
     }
@@ -1046,7 +1055,6 @@
   function boot() {
     injectV115Style();
     injectCustomVocabIntoPool();
-    refreshFreeNoteCache();
     ensureGlobalSearchObserver();
     saveDailySnapshot(false);
     mountSnapshotMenuBtn();
@@ -1073,10 +1081,14 @@
       setTimeout(runLightChecks, 180);
     }
   });
-  setInterval(function () {
-    if (!document.hidden) refreshFreeNoteCache();
-  }, 60000);
+  window.addEventListener("freenotes-changed", function () {
+    const input = $("#globalSearchInput");
+    if (input?.value.trim() && input.getClientRects().length) refreshFreeNoteCache();
+  });
+  document.addEventListener("focusin", function (event) {
+    if (event.target.id === "globalSearchInput") refreshFreeNoteCache();
+  });
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) refreshFreeNoteCache();
+    if (!document.hidden && document.activeElement?.id === "globalSearchInput") refreshFreeNoteCache();
   });
 })();

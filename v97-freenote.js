@@ -52,7 +52,7 @@
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).put(nb);
-        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.oncomplete = function () { db.close(); window.dispatchEvent(new Event("freenotes-changed")); resolve(); };
         tx.onerror = function () { db.close(); resolve(); };
       });
     }).catch(function () {});
@@ -62,7 +62,7 @@
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).delete(id);
-        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.oncomplete = function () { db.close(); window.dispatchEvent(new Event("freenotes-changed")); resolve(); };
         tx.onerror = function () { db.close(); resolve(); };
       });
     }).catch(function () {});

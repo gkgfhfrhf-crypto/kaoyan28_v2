@@ -168,16 +168,17 @@
     state.vocabReveal = false; state.vocabDictMsg = ""; state.vocabDictInput = "";
   }
   window.openDailyVocab = function(date) { setScope(date); openV95Hub("vocab"); };
-  function buildVocabQueue() {
-    var all = vocabList();
-    var srs = getVocabSrs();
-    var cfg = getVocabCfg();
-    var today = todayIso();
-    if (dailyDate) {
-      const deck = DailyWords.deck(dailyDate);
-      const rows = new Map(all.map(row => [row[0],row]));
-      return {due:[],fresh:deck.remaining.map(w => rows.get(w)),totalLearned:deck.completed};
+  let indexedPool, indexedCount, wordRows;
+  function vocabIndex(pool) {
+    if (pool !== indexedPool || pool.length !== indexedCount) {
+      wordRows = new Map(pool.map(row => [row[0], row]));
+      indexedPool = pool;
+      indexedCount = pool.length;
     }
+    return wordRows;
+  }
+  function buildVocabQueue(all, srs, cfg) {
+    var today = todayIso();
     var due = [], fresh = [];
     for (var i = 0; i < all.length; i++) {
       var item = all[i];
@@ -407,7 +408,7 @@
       curRow = state.vocabHistory[state.vocabBackIdx];
     } else {
       var allNow = vocabList();
-      curRow = allNow.find(function (r) { return r[0] === word; }) || null;
+      curRow = vocabIndex(allNow).get(word) || null;
     }
     if (curRow) {
       if (!Array.isArray(state.vocabHistory)) state.vocabHistory = [];
@@ -494,10 +495,14 @@
     var all = vocabList();
     var srs = getVocabSrs();
     var cfg = getVocabCfg();
-    var q = buildVocabQueue();
+    var q;
     if (dailyDate) {
-      const selected = new Set(DailyWords.deck(dailyDate).all);
-      all = all.filter(row => selected.has(row[0]));
+      const deck = DailyWords.deck(dailyDate);
+      const rows = vocabIndex(all);
+      all = deck.all.map(w => rows.get(w));
+      q = {due: [], fresh: deck.remaining.map(w => rows.get(w)), totalLearned: deck.completed};
+    } else {
+      q = buildVocabQueue(all, srs, cfg);
     }
     var masteredCnt = all.filter(function (word) { return srs[word[0]] && srs[word[0]].mastered; }).length;
     var queue = q.due.concat(q.fresh);

@@ -118,16 +118,21 @@
       }).join("");
     }
 
+    function getScheduledVaultMeta(date, sub) {
+      if (!date) return null;
+      const key = typeof window.__v152OriginalPaperKey === "function"
+        ? window.__v152OriginalPaperKey(date, sub)
+        : date + "__" + sub;
+      return key ? window.__V152_VAULT_META__?.[key] : null;
+    }
+
     function getExamMaxScore(sub, dateStr) {
       if (sub === "politics" || sub === "english") return 100;
       const d = dateStr || (typeof activeSheetCtx !== "undefined" && activeSheetCtx && activeSheetCtx.date) || "";
-      if (d && window.__V152_VAULT_META__ && window.__V152_VAULT_META__[d + "__" + sub]) {
-        return Number(window.__V152_VAULT_META__[d + "__" + sub].totalScore) || 150;
-      }
-      if (d && typeof SCHEDULE_MAP !== "undefined" && SCHEDULE_MAP[d] && Array.isArray(SCHEDULE_MAP[d].tasks)) {
-        const tk = SCHEDULE_MAP[d].tasks.find(t => t.id === sub && t.is_exam);
-        if (tk && tk.exam_total_score) return Number(tk.exam_total_score);
-      }
+      const task = SCHEDULE_MAP[d]?.tasks.find(t => t.id === sub && t.is_exam);
+      if (task?.exam_total_score) return Number(task.exam_total_score);
+      const meta = getScheduledVaultMeta(d, sub);
+      if (meta?.totalScore) return Number(meta.totalScore);
       return 150;
     }
 
@@ -143,11 +148,9 @@
       if (lbl) lbl.textContent = `卷面得分（0 – ${maxScore}）`;
 
       const rec = SCHEDULE_MAP[d];
-      let task = rec ? rec.tasks.find(t => t.id === sub) : null;
-      if (!task && window.__V152_VAULT_META__ && window.__V152_VAULT_META__[d + "__" + sub]) {
-        const _vm = window.__V152_VAULT_META__[d + "__" + sub];
-        task = { id: sub, title: _vm.title, detail: _vm.blueprint };
-      }
+      let task = rec?.tasks.find(t => t.id === sub && t.is_exam);
+      const meta = getScheduledVaultMeta(d, sub);
+      if (!task && meta) task = { title: meta.title, detail: meta.blueprint };
       document.getElementById("examSelectedTitleBox").textContent = sub === "politics"
         ? (task ? `考研政治试卷：${task.title}${task.detail ? " — " + task.detail : ""}` : "考研政治套卷模拟（满分 100 分，如肖八/肖四/历年真题），可随时记录成绩与复盘。")
         : (task ? `${task.title}${task.detail ? " — " + task.detail : ""}` : "当日该科目无标红 3 小时考卷，你仍可手动记录加练模拟卷成绩。");
@@ -1725,7 +1728,7 @@
 
     function getSheetBlueprint(sub, dateStr) {
       const _bpDate = dateStr || (typeof activeSheetCtx !== "undefined" && activeSheetCtx && activeSheetCtx.date) || (document.getElementById("examRecordDate") && document.getElementById("examRecordDate").value) || "";
-      const _bpMeta = (_bpDate && window.__V152_VAULT_META__) ? window.__V152_VAULT_META__[_bpDate + "__" + sub] : null;
+      const _bpMeta = getScheduledVaultMeta(_bpDate, sub);
       if (sub === "math" && _bpMeta && _bpMeta.examYear) {
         const ey = Number(_bpMeta.examYear);
         if (ey <= 2002) {

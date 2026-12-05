@@ -1201,7 +1201,7 @@
         map[iso].add(sub);
       };
       const metaMap = window.__V152_VAULT_META__ || {};
-      const getEff = typeof window.__v152GetEffectiveSchedule === "function" ? window.__v152GetEffectiveSchedule : null;
+      const getEff = window.__v152ScheduleReader?.() || window.__v152GetEffectiveSchedule;
       const handledOrigKeys = new Set();
 
       // 1. Live effective dates from v152 vault (respects explicit reschedules & postponed tasks)
@@ -1227,7 +1227,7 @@
         tasks.forEach(t => {
           if (!t || !t.is_exam || !t.id) return;
           foundTaskExam = true;
-          const ok = d.date + "__" + t.id;
+          const ok = t.vault_orig_key || d.date + "__" + t.id;
           if (handledOrigKeys.has(ok)) return;
           if (skipped.indexOf(t.id) !== -1) return;
           addSub(d.date, t.id);

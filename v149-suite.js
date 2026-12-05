@@ -839,9 +839,10 @@
         chosen.forEach(r => {
           const td = r.targetDate || batchDate;
           if (!Array.isArray(appState.customTasks[td])) appState.customTasks[td] = [];
-          if (r.sourceTaskId && /^(math|signal|english)$/.test(r.sourceTaskId) && window.__V152_VAULT_META__ && window.__V152_VAULT_META__[fromDate + "__" + r.sourceTaskId]) {
+          const sourceExam = typeof SCHEDULE_MAP !== "undefined" && SCHEDULE_MAP[fromDate]?.tasks.find(task => task.id === r.sourceTaskId && task.is_exam);
+          const origK = sourceExam && (sourceExam.vault_orig_key || fromDate + "__" + sourceExam.id);
+          if (origK && window.__V152_VAULT_META__?.[origK]) {
             try {
-              const origK = fromDate + "__" + r.sourceTaskId;
               const rm = JSON.parse(localStorage.getItem("kaoyan28_v152_rescheduled") || "{}");
               rm[origK] = { date: td, timeRange: (r.timeRange || "").trim(), updatedAt: new Date().toISOString() };
               localStorage.setItem("kaoyan28_v152_rescheduled", JSON.stringify(rm));

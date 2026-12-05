@@ -132,11 +132,27 @@
     const m = /(\d{1,2}):(\d{2})/.exec(String(tr || ""));
     return m ? [Number(m[1]), Number(m[2])] : [8, 0];
   }
-  function getEffectiveSchedule(origKey) {
+  const scheduledPapers = new Map();
+  if (typeof SCHEDULE_DATA !== "undefined") {
+    for (const day of SCHEDULE_DATA) {
+      for (const task of day.tasks) {
+        if (task.vault_orig_key) scheduledPapers.set(task.vault_orig_key, { date: day.date, task });
+      }
+    }
+  }
+  function originalPaperKey(date, sub) {
+    const task = typeof SCHEDULE_MAP === "undefined" ? null :
+      SCHEDULE_MAP[date]?.tasks.find(item => item.id === sub && item.is_exam);
+    const key = date + "__" + sub;
+    return task?.vault_orig_key || (scheduledPapers.has(key) ? null : key);
+  }
+  window.__v152OriginalPaperKey = originalPaperKey;
+  function getEffectiveSchedule(origKey, changes = getReschedMap()) {
     const meta = (window.__V152_VAULT_META__ || {})[origKey];
-    const resched = getReschedMap()[origKey];
-    let effDate = meta ? meta.date : origKey.split("__")[0];
-    let effTime = meta ? meta.timeRange : "08:00-11:00";
+    const resched = changes[origKey];
+    const scheduled = scheduledPapers.get(origKey);
+    let effDate = scheduled?.date || (meta ? meta.date : origKey.split("__")[0]);
+    let effTime = scheduled?.task.exam_slot_hint || (meta ? meta.timeRange : "08:00-11:00");
     let moved = false;
 
     // 1. Explicit reschedule record
@@ -147,7 +163,7 @@
     } else if (typeof appState !== "undefined" && appState && appState.customTasks && meta) {
       // 2. Auto-detect if user postponed this exam task via v149 postpone assistant
       const sub = meta.sub;
-      const origDate = meta.date;
+      const origDate = scheduled?.date || meta.date;
       const skipped = ((appState.skippedTasks || {})[origDate]) || [];
       if (skipped.indexOf(sub) !== -1) {
         const cDates = Object.keys(appState.customTasks).sort();
@@ -222,7 +238,7 @@
 
   /* ==================== 3. Row Right-Side Dual-Lock Buttons HTML ==================== */
   window.__v152DualLockBtnsHtml = function (dateStr, sub) {
-    const origKey = dateStr + "__" + sub;
+    const origKey = originalPaperKey(dateStr, sub);
     const meta = (window.__V152_VAULT_META__ || {})[origKey];
     if (!meta) return "";
     const eff = getEffectiveSchedule(origKey);
@@ -309,7 +325,7 @@
     };
     document.getElementById("v152ShellGrade").onclick = () => {
       closeGateModal();
-      const trigger = document.querySelector('[data-v42-open="' + meta.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
+      const trigger = document.querySelector('[data-v42-open="' + getEffectiveSchedule(origKey).date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
       if (trigger) trigger.click();
       else toast("请在下方的答题卡与成绩录入区记录本场真题得分");
     };
@@ -403,7 +419,7 @@
   function openAnswerGate(origKey) {
     const meta = (window.__V152_VAULT_META__ || {})[origKey];
     if (!meta) return;
-    const st = getAnswerLockStatus(meta.date, meta.sub, origKey);
+    const st = getAnswerLockStatus(getEffectiveSchedule(origKey).date, meta.sub, origKey);
     if (st.unlocked) {
       openPaperViewer(origKey, true);
       return;
@@ -429,14 +445,13 @@
     document.getElementById("v152GateGoGrade").onclick = () => {
       closeGateModal();
       const eff = getEffectiveSchedule(origKey);
-      const trigger = document.querySelector('[data-v42-open="' + meta.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]')
-        || document.querySelector('[data-v42-open="' + eff.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
+      const trigger = document.querySelector('[data-v42-open="' + eff.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
       if (trigger) trigger.click();
       else {
         const selSub = document.getElementById("examRecordSubject");
         const selDate = document.getElementById("examRecordDate");
         if (selSub) { selSub.value = meta.sub; selSub.dispatchEvent(new Event("change")); }
-        if (selDate) { selDate.value = meta.date; selDate.dispatchEvent(new Event("change")); }
+        if (selDate) { selDate.value = eff.date; selDate.dispatchEvent(new Event("change")); }
         toast("已定位到考后成绩录入与答题卡区");
       }
     };
@@ -649,7 +664,7 @@
     const meta = (window.__V152_VAULT_META__ || {})[origKey];
     const paper = decodePaper(origKey);
     if (!meta || !paper) { toast("试卷数据加载中，请稍候重试"); return; }
-    const ansSt = getAnswerLockStatus(meta.date, meta.sub, origKey);
+    const ansSt = getAnswerLockStatus(getEffectiveSchedule(origKey).date, meta.sub, origKey);
     const canShowAns = showAnswers && ansSt.unlocked;
 
     const modal = ensurePaperModal();
@@ -972,7 +987,7 @@
           sub: meta.sub,
           code: meta.code,
           no: it.no,
-          date: meta.date,
+          date: getEffectiveSchedule(origKey).date,
           qText: String(it.q || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)
         }));
         bodyHtml += '<div class="v152-qcard">' +
@@ -1029,13 +1044,13 @@
     const ab = document.getElementById("v157OpenAttachBtn");
     if (ab) ab.onclick = () => {
       closePaperViewer();
-      const tr = document.querySelector('[data-v42-open="' + meta.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-cat="标准答案"]');
+      const tr = document.querySelector('[data-v42-open="' + getEffectiveSchedule(origKey).date + '"][data-v42-sub="' + meta.sub + '"][data-v42-cat="标准答案"]');
       if (tr) tr.click();
     };
     const gb = document.getElementById("v157OpenGradeBtn");
     if (gb) gb.onclick = () => {
       closePaperViewer();
-      const tr = document.querySelector('[data-v42-open="' + meta.date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
+      const tr = document.querySelector('[data-v42-open="' + getEffectiveSchedule(origKey).date + '"][data-v42-sub="' + meta.sub + '"][data-v42-tab="grid"]');
       if (tr) tr.click();
     };
     const solBtn = document.getElementById("v159OpenSolPdfBtn");
@@ -1322,7 +1337,7 @@
         (d.tasks || []).forEach(t => {
           if (!t.is_exam || t.id !== sub) return;
           seq++;
-          const origKey = d.date + "__" + sub;
+          const origKey = originalPaperKey(d.date, sub);
           const eff = getEffectiveSchedule(origKey);
           const rec = (typeof appState !== "undefined" && appState.exams && appState.exams[d.date] && appState.exams[d.date][sub]) || null;
           const hasScore = rec && rec.score !== "" && rec.score !== null && rec.score !== undefined;
@@ -1378,7 +1393,7 @@
         (d.tasks || []).forEach(t => {
           if (!t.is_exam || t.id !== curSub) return;
           seq++;
-          const origKey = d.date + "__" + curSub;
+          const origKey = originalPaperKey(d.date, curSub);
           const rec = (typeof appState !== "undefined" && appState.exams && appState.exams[d.date] && appState.exams[d.date][curSub]) || null;
           const hasScore = rec && rec.score !== "" && rec.score !== null && rec.score !== undefined;
           if (onlyPending && !(isPaperUnsealed(origKey) && !hasScore)) return;
@@ -1548,6 +1563,10 @@
     try { if (typeof v77RenderPaperReview === "function") v77RenderPaperReview(); } catch (e) {}
   }
   window.__v152RefreshAllExamViews = refreshAllExamViews;
+  window.__v152ScheduleReader = () => {
+    const changes = getReschedMap();
+    return key => getEffectiveSchedule(key, changes);
+  };
   window.__v152GetEffectiveSchedule = getEffectiveSchedule;
 
   /* ==================== 12. Background Idle Warmup for Plotter & Boot ==================== */
