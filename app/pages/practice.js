@@ -250,7 +250,14 @@ export async function renderPracticePage(host, onBadgeRefresh) {
   host.querySelectorAll("[data-fsub]").forEach(b => b.addEventListener("click", () => { uiState.sub = b.dataset.fsub; rerender(); }));
   host.querySelectorAll("[data-fcat]").forEach(b => b.addEventListener("click", () => { uiState.cat = b.dataset.fcat; rerender(); }));
   host.querySelector("#selPracStatus").addEventListener("change", e => { uiState.status = e.target.value; rerender(); });
-  host.querySelector("#inpPracSearch").addEventListener("input", e => { uiState.q = e.target.value; rerender(); });
+  host.querySelector("#inpPracSearch").addEventListener("input", e => {
+    const pos = e.target.selectionStart || e.target.value.length;
+    uiState.q = e.target.value;
+    renderPracticePage(host, onBadgeRefresh).then(() => {
+      const el = host.querySelector("#inpPracSearch");
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+    });
+  });
 
   host.querySelectorAll("[data-pdone]").forEach(ck => ck.addEventListener("change", () => {
     togglePracticeDone(ck.dataset.pdone, ck.checked);

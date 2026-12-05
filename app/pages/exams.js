@@ -2,7 +2,7 @@
 import { ensureVaultSealed } from "../core/data-loader.js";
 import { lsGet, lsSet, SCHEDULE_DAYS, store, UNSEALED_KEY } from "../core/storage.js";
 import { openModal, showToast } from "../core/modal.js";
-import { esc, formatMath, SUBJECT_META } from "../core/utils.js";
+import { esc, formatMathInline, SUBJECT_META } from "../core/utils.js";
 
 let stdFilter = "all"; // all | r1 | r1b | r2 | r3a | r3
 let extFilter = "all"; // all | math_real | math_sim | sig_sim
@@ -50,26 +50,47 @@ async function openPaperModal(origKey, title, showAns) {
     lsSet(UNSEALED_KEY, unsealed);
   }
 
+  const hasImgPages = Array.isArray(paper.imagePages) && paper.imagePages.length > 0;
+  const hasSections = Array.isArray(paper.sections) && paper.sections.length > 0;
+
   openModal({
     title: paper.title || title,
     wide: true,
     bodyHtml: `
       <div style="display:flex;flex-direction:column;gap:12px">
-        <div class="card-sub">${esc(paper.blueprint || "")}</div>
-        ${(paper.sections || []).map(sec => `
+        ${paper.badge ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="badge sky">${esc(paper.badge)}</span>${paper.difficultyLabel ? `<span class="badge amber">${esc(paper.difficultyLabel)}</span>` : ""}</div>` : ""}
+        ${paper.blueprint ? `<div class="card-sub">${esc(paper.blueprint)}</div>` : ""}
+        ${showAns && paper.noBuiltInAns ? `<div class="card" style="padding:10px 12px;background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.35);font-size:12.5px">💡 该年官方真题暂未内置文字解析，作答完成后可使用「录分 / AI批改」拍照自动批改并生成逐题解析。</div>` : ""}
+        ${hasImgPages ? `
+          <div style="display:flex;flex-direction:column;gap:14px">
+            ${paper.imagePages.map((imgSrc, idx) => `
+              <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff">
+                <div style="padding:6px 12px;background:var(--bg-subtle);border-bottom:1px solid var(--border);font-size:12px;font-weight:700;color:var(--text-muted)">第 ${idx + 1} / ${paper.imagePages.length} 页 · 官方真题原卷</div>
+                <img src="./${esc(imgSrc)}" alt="第${idx + 1}页" loading="lazy" style="display:block;width:100%;height:auto" />
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+        ${hasSections ? paper.sections.map(sec => `
           <div class="card" style="padding:12px">
             <strong style="font-size:13.5px">${esc(sec.heading || "")}</strong>
             <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
               ${(sec.items || []).map(it => `
-                <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                  <div style="font-weight:700;font-size:13px">${esc(it.no || "")}（${esc(it.pts || "")}分）</div>
-                  <div style="margin-top:4px">${formatMath(it.q || "")}</div>
-                  ${showAns && it.a ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);color:var(--ok)"><strong>解析：</strong>${formatMath(it.a)}</div>` : ""}
+                <div style="padding:10px 12px;border-radius:8px;background:var(--bg-subtle)">
+                  <div style="font-weight:700;font-size:13px">${esc(it.no || "")}${it.pts ? `（${esc(it.pts)}分）` : ""}</div>
+                  <div style="margin-top:5px;line-height:1.75">${formatMathInline(it.q || "")}</div>
+                  ${showAns && it.a ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);color:var(--ok);line-height:1.7">${formatMathInline(it.a)}</div>` : ""}
                 </div>
               `).join("")}
             </div>
           </div>
-        `).join("")}
+        `).join("") : ""}
+        ${paper.shellGuideHtml ? `
+          <div class="card" style="padding:12px 14px;background:var(--bg-subtle)">
+            <strong style="font-size:13px">📋 考场实战节奏与复盘指南</strong>
+            <ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.65">${paper.shellGuideHtml}</ul>
+          </div>
+        ` : ""}
       </div>
     `
   });

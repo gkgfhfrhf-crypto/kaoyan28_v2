@@ -13,6 +13,7 @@ import { batchImportPracticeFiles, listAllPracticeItems, openPracticeItem, PRACT
 
 let miniCalYear = null;
 let miniCalMonth = null;
+let lastSyncedDate = null;
 let todayTickTimer = null;
 
 function openSwapTaskModal(date, task, rerender) {
@@ -100,10 +101,11 @@ export async function renderTodayPage(host, navigate) {
   const stats = computeOverviewStats();
   const vocabPlan = getDailyVocabPlan(date);
 
-  if (miniCalYear === null) {
+  if (miniCalYear === null || date !== lastSyncedDate) {
     const [y, m] = date.split("-").map(Number);
     miniCalYear = y;
     miniCalMonth = m;
+    lastSyncedDate = date;
   }
 
   const allPractice = await listAllPracticeItems();

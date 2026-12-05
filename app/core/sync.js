@@ -43,6 +43,7 @@ export async function pushToGist(cfg) {
     data: {
       checkins: store.state.checkins,
       exams: store.state.exams,
+      scores: store.state.scores,
       scoreTargets: store.state.scoreTargets,
       customTasks: store.state.customTasks,
       skippedTasks: store.state.skippedTasks,
@@ -89,6 +90,7 @@ export async function pullFromGist(cfg) {
   const src = parsed.data || parsed;
   if (src.checkins) store.state.checkins = src.checkins;
   if (src.exams) store.state.exams = src.exams;
+  if (src.scores) store.state.scores = src.scores;
   if (src.scoreTargets) store.state.scoreTargets = Object.assign(store.state.scoreTargets, src.scoreTargets);
   if (src.customTasks) store.state.customTasks = src.customTasks;
   if (src.skippedTasks) store.state.skippedTasks = src.skippedTasks;
@@ -183,10 +185,13 @@ export function openImportBackupModal(onDone) {
           const src = parsed.data || parsed;
           if (src.checkins) store.state.checkins = src.checkins;
           if (src.exams) store.state.exams = src.exams;
+          if (src.scores) store.state.scores = src.scores;
           if (src.scoreTargets) store.state.scoreTargets = Object.assign(store.state.scoreTargets, src.scoreTargets);
           if (src.customTasks) store.state.customTasks = src.customTasks;
           if (src.skippedTasks) store.state.skippedTasks = src.skippedTasks;
           if (src.swappedTasks) store.state.swappedTasks = src.swappedTasks;
+          if (src.restDays) store.state.restDays = src.restDays;
+          if (src.quickNotes) store.state.quickNotes = src.quickNotes;
           store.save(true);
           showToast("备份导入成功！");
           if (onDone) onDone();

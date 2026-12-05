@@ -64,9 +64,10 @@ export async function ensureSignalPages() {
 }
 
 export async function ensurePlotterHtml() {
-  if (typeof window.PLOTTER_HTML === "string") return window.PLOTTER_HTML;
+  if (typeof PLOTTER_HTML === "string" && PLOTTER_HTML) return PLOTTER_HTML;
+  if (typeof window.PLOTTER_HTML === "string" && window.PLOTTER_HTML) return window.PLOTTER_HTML;
   await loadScriptOnce("./plotter-data.js?v=204");
-  return window.PLOTTER_HTML || "";
+  return (typeof PLOTTER_HTML === "string" ? PLOTTER_HTML : window.PLOTTER_HTML) || "";
 }
 
 export async function loadBuiltinPracticeIndex() {

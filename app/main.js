@@ -1,6 +1,6 @@
 /* 28考研打卡 2.0 · 主入口与路由调度器 */
 import { daysUntil, downloadText, esc, EXAM_DATE, todayIso } from "./core/utils.js";
-import { lsGet, lsSet, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
+import { computeOverviewStats, getEffectiveTasks, lsGet, lsSet, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
 import { openModal, showToast } from "./core/modal.js";
 import { openAutoGradeModal } from "./core/auto-grade.js";
 import { exportLocalBackup, openImportBackupModal, openSyncModal } from "./core/sync.js";
@@ -51,10 +51,30 @@ async function refreshBadges() {
     try { const cfg = JSON.parse(localStorage.getItem("kaoyan28_sync_cfg_v1") || "null"); hasSync = Boolean(cfg && cfg.token && cfg.gistId); } catch {}
     dot.classList.toggle("is-synced", hasSync);
   }
+  // 实时更新今日打卡进度 & 四科进度侧边栏徽章
+  const curDate = store.state.selectedDate;
+  const curTasks = getEffectiveTasks(curDate);
+  const ck = store.state.checkins[curDate] || {};
+  const todayDone = curTasks.filter(t => ck[t.id]?.done).length;
+  const todayPct = curTasks.length ? Math.round((todayDone / curTasks.length) * 100) : 0;
+  const tpEl = document.getElementById("badgeTodayPct");
+  if (tpEl) tpEl.textContent = `${todayPct}%`;
+
+  const ovStats = computeOverviewStats();
+  for (const sid of ["math", "signal", "english", "politics"]) {
+    const el = document.getElementById(`badgeSub_${sid}`);
+    if (el) {
+      const tot = ovStats.subTotal[sid] || 0;
+      const dn = ovStats.subDays[sid] || 0;
+      el.textContent = `${tot ? Math.round((dn / tot) * 100) : 0}%`;
+    }
+  }
+
   const list = await listAllPracticeItems();
   const pb = document.getElementById("badgePracticeCnt");
   if (pb) pb.textContent = String(list.length);
 }
+store.subscribe(() => refreshBadges());
 
 async function renderCurrent() {
   window.scrollTo({ top: 0, behavior: "smooth" });

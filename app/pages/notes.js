@@ -46,27 +46,27 @@ export async function renderNotesPage(host) {
   const cur = books.find(b => b.id === activeId) || null;
 
   host.innerHTML = `
-    <div class="grid-2" style="grid-template-columns:260px minmax(0,1fr);align-items:start">
-      <div class="card" style="padding:12px">
+    <div class="grid-2" style="grid-template-columns:260px minmax(0,1fr);align-items:stretch;min-height:calc(100dvh - 104px)">
+      <div class="card" style="padding:12px;display:flex;flex-direction:column">
         <div class="card-hd" style="margin-bottom:8px">
           <strong style="font-size:13.5px">📓 我的笔记本 (${books.length})</strong>
           <button id="btnNewNote" type="button" class="btn sm pri">+ 新建</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="display:flex;flex-direction:column;gap:5px;flex:1;overflow-y:auto">
           ${books.length ? books.map(b => `
             <button type="button" class="btn sm ${b.id === cur?.id ? "pri" : ""}" style="justify-content:flex-start" data-pick-nb="${esc(b.id)}">${esc(b.title || "未命名笔记")}</button>
           `).join("") : `<div class="card-sub">暂无笔记，点「+ 新建」开始记录。</div>`}
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="display:flex;flex-direction:column">
         ${cur ? `
           <div class="card-hd">
             <input id="inpNbTitle" class="input" style="font-weight:800;font-size:15px;flex:1" value="${esc(cur.title || "")}" />
             <button id="btnSaveNb" type="button" class="btn sm pri">💾 保存</button>
           </div>
-          <textarea id="inpNbBody" class="textarea" rows="18" placeholder="自由记录公式推导、错题总结或灵感…">${esc(cur.text || (cur.pages?.[0]?.text || ""))}</textarea>
-        ` : `<div style="text-align:center;padding:48px;color:var(--text-muted)">请在左侧新建或选择一本笔记</div>`}
+          <textarea id="inpNbBody" class="textarea" style="flex:1;min-height:420px" placeholder="自由记录公式推导、错题总结或灵感…">${esc(cur.text || (cur.pages?.[0]?.text || ""))}</textarea>
+        ` : `<div style="flex:1;display:grid;place-items:center;color:var(--text-muted);font-size:14px">请在左侧新建或选择一本笔记</div>`}
       </div>
     </div>
   `;

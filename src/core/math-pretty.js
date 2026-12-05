@@ -121,25 +121,26 @@
   }
 
   function renderSymbolsAndOps(text) {
-    // Only operate outside HTML tags
+    // Only operate outside HTML tags; single-pass operator replacement so generated class="..." is NEVER re-matched
     return text.replace(/(<[^>]+>)|([^<]+)/g, function (_, tag, chunk) {
       if (tag) return tag;
       var s = chunk;
       // Derivatives ' and '' -> mathematical prime ′ and ″
       s = s.replace(/''/g, "″").replace(/'/g, "′");
-      // Convolution * between expressions (not A* adjoint)
-      s = s.replace(/(\)|\s)\*(\s|[A-Za-z(])/g, '$1<span class="mp-op">∗</span>$2');
-      // Standard relational & binary operators spacing
-      s = s.replace(/\s*↔\s*/g, '<span class="mp-op mp-op-arrow">↔</span>');
-      s = s.replace(/\s*⇔\s*/g, '<span class="mp-op mp-op-arrow">⇔</span>');
-      s = s.replace(/\s*⇒\s*/g, '<span class="mp-op mp-op-arrow">⇒</span>');
-      s = s.replace(/\s*=\s*/g, '<span class="mp-op">=</span>');
-      s = s.replace(/\s*≠\s*/g, '<span class="mp-op">≠</span>');
-      s = s.replace(/\s*≤\s*/g, '<span class="mp-op">≤</span>');
-      s = s.replace(/\s*≥\s*/g, '<span class="mp-op">≥</span>');
-      s = s.replace(/\s*~\s*/g, '<span class="mp-op">∼</span>');
-      // Roman math function names
-      s = s.replace(/\b(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|exp|sgn|Sa|Re|Im|tr|min|max)\b/g, '<span class="mp-fn">$1</span>');
+      // Protect convolution * first with a temporary placeholder so = inside class="..." isn't touched
+      s = s.replace(/(\)|\s)\*(\s|[A-Za-z(])/g, "$1\uE001$2");
+      // Single-pass relational & binary operators
+      s = s.replace(/\s*(↔|⇔|⇒|=|≠|≤|≥|~)\s*/g, function (_, op) {
+        if (op === "↔" || op === "⇔" || op === "⇒") return '<span class="mp-op mp-op-arrow">' + op + "</span>";
+        if (op === "~") return '<span class="mp-op">∼</span>';
+        return '<span class="mp-op">' + op + "</span>";
+      });
+      // Restore convolution placeholder
+      s = s.replace(/\uE001/g, '<span class="mp-op">∗</span>');
+      // Roman math function names (only outside newly created HTML tags)
+      s = s.replace(/(<[^>]+>)|(\b(?:sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|exp|sgn|Sa|Re|Im|tr|min|max)\b)/g, function (m, t, fn) {
+        return t ? t : '<span class="mp-fn">' + fn + "</span>";
+      });
       return s;
     });
   }

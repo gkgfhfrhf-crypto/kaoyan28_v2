@@ -75,8 +75,8 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
         <button type="button" class="btn sm danger" id="btnPdfClose">✕ 关闭</button>
       </div>
     </div>
-    <div id="pdfTransBar" class="hidden" style="background:var(--bg-subtle);border-bottom:1px solid var(--border);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <input id="inpPdfTrans" class="input" style="flex:1;min-width:220px;padding:5px 10px" placeholder="输入或粘贴 PDF 中的英文单词 / 句子（仅点击翻译时查询）…" />
+    <div id="pdfTransBar" class="pdf-trans-bar hidden">
+      <input id="inpPdfTrans" class="input" style="flex:1;min-width:220px;padding:5px 10px" placeholder="输入或粘贴 PDF 中的英文单词 / 句子（仅点击翻译或按回车时查询）…" />
       <button type="button" class="btn sm pri" id="btnPdfDoTrans">🔍 翻译</button>
       <span id="pdfTransOut" class="card-sub" style="flex-basis:100%;color:var(--text-strong)"></span>
     </div>
@@ -114,12 +114,14 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
     transBar.classList.toggle("hidden");
     if (!transBar.classList.contains("hidden")) ov.querySelector("#inpPdfTrans").focus();
   });
-  ov.querySelector("#btnPdfDoTrans").addEventListener("click", async () => {
+  const doPdfTrans = async () => {
     const out = ov.querySelector("#pdfTransOut");
     out.textContent = "查询中…";
     const r = await manualTranslate(ov.querySelector("#inpPdfTrans").value);
     out.textContent = r.ok ? `【${r.source}】${r.meaning}` : r.msg;
-  });
+  };
+  ov.querySelector("#btnPdfDoTrans").addEventListener("click", doPdfTrans);
+  ov.querySelector("#inpPdfTrans").addEventListener("keydown", e => { if (e.key === "Enter") doPdfTrans(); });
   ov.querySelector("#btnPdfGradePage").addEventListener("click", () => {
     const wrap = area.querySelector(`.pdf-page-wrap[data-page="${activePageNum}"]`);
     const renderCv = wrap?.querySelector("canvas.pdf-render");

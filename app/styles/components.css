@@ -280,6 +280,15 @@ html.dark .vocab-sense-core { background: rgba(245, 158, 11, 0.28); color: #fef0
   gap: 8px;
 }
 .pdf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pdf-trans-bar {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
 .pdf-stage {
   flex: 1;
   display: flex;
@@ -288,6 +297,7 @@ html.dark .vocab-sense-core { background: rgba(245, 158, 11, 0.28); color: #fef0
 }
 .pdf-scroll-area {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
   display: flex;
@@ -297,6 +307,7 @@ html.dark .vocab-sense-core { background: rgba(245, 158, 11, 0.28); color: #fef0
 }
 .pdf-page-wrap {
   position: relative;
+  flex: 0 0 auto;
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
@@ -1107,9 +1118,108 @@ html.dark .retest-lock-hero { background: var(--bg-surface-glass); }
   font-size: 13px;
 }
 
+/* 离线数学公式印刷体排版 (.mp-*) */
+.mp-math {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", "PingFang SC", "Microsoft YaHei", serif;
+  line-height: 1.8;
+}
+.mp-math.mp-inline {
+  display: inline;
+}
+.mp-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.mp-label {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brand);
+  margin-right: 4px;
+}
+.mp-expr { display: inline; }
+.mp-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  line-height: 1.15;
+  font-size: 0.88em;
+}
+.mp-num {
+  padding: 0 4px 1px;
+  border-bottom: 1.25px solid currentColor;
+  text-align: center;
+}
+.mp-den {
+  padding: 1px 4px 0;
+  text-align: center;
+}
+.mp-bigop.mp-int {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px 0 1px;
+}
+.mp-bigop-sym { font-size: 1.45em; line-height: 1; font-weight: 400; }
+.mp-int-lims {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.68em;
+  line-height: 1.05;
+  margin-left: 1px;
+  height: 2.1em;
+}
+.mp-int-hi { align-self: flex-start; }
+.mp-int-lo { align-self: flex-start; }
+.mp-int-inline { font-size: 1.25em; vertical-align: -0.08em; margin-right: 1px; }
+.mp-sum {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+  margin: 0 3px;
+}
+.mp-sum-sym { font-size: 1.35em; line-height: 1; }
+.mp-sum-hi, .mp-sum-lo { font-size: 0.66em; line-height: 1.1; }
+.mp-sum-inline { font-size: 1.2em; vertical-align: -0.05em; margin-right: 1px; }
+.mp-lim {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1.05;
+  margin: 0 3px;
+}
+.mp-lim-op { font-style: normal; font-size: 0.96em; }
+.mp-lim-sub { font-size: 0.68em; }
+.mp-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: baseline;
+  margin: 0 2px;
+}
+.mp-sqrt-sym { font-size: 1.1em; line-height: 1.1; padding-right: 1px; }
+.mp-sqrt-body { border-top: 1.2px solid currentColor; padding: 0 3px; }
+.mp-subsup {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  font-size: 0.72em;
+  line-height: 1.05;
+  margin-left: 1px;
+}
+.mp-sup, .mp-sub { font-size: 0.75em; line-height: 0; }
+.mp-op { margin: 0 4px; font-style: normal; }
+.mp-op-arrow { margin: 0 6px; font-weight: 700; color: var(--brand); }
+.mp-fn { font-style: normal; }
+
 /* 统一放在最后，确保隐藏类与响应式显隐覆盖所有布局 display（零 !important） */
 .icon-btn.mobile-only { display: none; }
 @media (max-width: 960px) { .icon-btn.mobile-only { display: inline-grid; place-items: center; } }
-.hidden, .mini-timer-pill.hidden, .dropdown-menu.hidden, .sidebar-backdrop.hidden, .pdf-scratch.hidden, .fs-cd-overlay.hidden, .split-drawer.hidden, .focus-affair-active.hidden {
+.hidden, .mini-timer-pill.hidden, .dropdown-menu.hidden, .sidebar-backdrop.hidden, .pdf-scratch.hidden, .pdf-trans-bar.hidden, .fs-cd-overlay.hidden, .split-drawer.hidden, .focus-affair-active.hidden {
   display: none;
 }

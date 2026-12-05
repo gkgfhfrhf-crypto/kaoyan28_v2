@@ -58,6 +58,7 @@ function loadState() {
     selectedDate: SCHEDULE_MAP[s.selectedDate] ? s.selectedDate : clampInitialDate(),
     checkins: s.checkins && typeof s.checkins === "object" ? s.checkins : {},
     exams: s.exams && typeof s.exams === "object" ? s.exams : {},
+    scores: s.scores && typeof s.scores === "object" ? s.scores : {},
     scoreTargets: Object.assign({}, DEFAULT_TARGETS, s.scoreTargets || {}),
     customTasks: s.customTasks && typeof s.customTasks === "object" ? s.customTasks : {},
     skippedTasks: s.skippedTasks && typeof s.skippedTasks === "object" ? s.skippedTasks : {},

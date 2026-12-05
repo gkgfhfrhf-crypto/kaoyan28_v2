@@ -475,12 +475,24 @@ html.dark .mode-btn.is-active {
 /* 平板竖屏及以下自适应抽屉 */
 @media (max-width: 960px) {
   .mobile-only { display: inline-grid; place-items: center; }
-  .brand-sub { display: none; }
-  .workspace { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 28px; }
+  .brand-text { display: none; }
+  .topbar { padding: 0 10px; gap: 6px; }
+  .mode-btn { padding: 5px 10px; font-size: 12px; }
+  .dock-btn { padding: 0 7px; font-size: 11.5px; }
+  .workspace, .workspace.has-split { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 28px; }
+  .split-drawer {
+    position: fixed;
+    right: 10px;
+    top: 64px;
+    bottom: 12px;
+    height: auto;
+    width: min(340px, calc(100vw - 20px));
+    z-index: var(--z-sidebar);
+  }
   .sidebar {
     position: fixed;
     left: 0;
-    top: 58px;
+    top: 56px;
     bottom: 0;
     width: 280px;
     max-height: none;
@@ -492,4 +504,13 @@ html.dark .mode-btn.is-active {
     box-shadow: var(--shadow-lg);
   }
   .sidebar.is-open { transform: translateX(0); }
+}
+
+/* 手机端 (< 680px) 顶栏紧凑图标化，零横向溢出 */
+@media (max-width: 680px) {
+  .brand-logo { display: none; }
+  .mode-btn { padding: 4px 8px; font-size: 11.5px; }
+  .dock-btn > span:not(.sync-dot) { display: none; }
+  .dock-btn { padding: 0 7px; height: 29px; }
+  #topCountdownPill, #btnSplitPane { display: none; }
 }

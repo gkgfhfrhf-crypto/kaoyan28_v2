@@ -11,8 +11,12 @@ let vState = {
   history: [],
   backIdx: -1,
   search: "",
-  cat: "all"
+  cat: "all",
+  dictFeedback: "",
+  sessionSkipped: new Set(),
+  sessionRetry: []
 };
+let vocabKeyHandler = null;
 
 function renderPosMeanings(word, rawMeaning, marks) {
   const txt = String(rawMeaning || "").trim();
@@ -64,18 +68,28 @@ export async function renderVocabPage(host) {
   let queue = [];
   if (vState.scope === "daily" && plan) {
     const units = data.units.slice(plan.start, plan.end);
+    const retrySet = new Set(vState.sessionRetry);
     for (const u of units) {
       for (const w of u.words) {
-        if (!srs[w.word]?.mastered) {
-          const r = rowMap.get(w.word);
-          if (r) queue.push(r);
-        }
+        const rec = srs[w.word];
+        if (rec?.mastered) continue;
+        if (vState.sessionSkipped.has(w.word)) continue;
+        if (rec?.due && rec.due > today && !retrySet.has(w.word)) continue;
+        const r = rowMap.get(w.word);
+        if (r && !retrySet.has(w.word)) queue.push(r);
+      }
+    }
+    for (const rw of vState.sessionRetry) {
+      if (!srs[rw]?.mastered && !vState.sessionSkipped.has(rw)) {
+        const r = rowMap.get(rw);
+        if (r) queue.push(r);
       }
     }
   } else {
     queue = data.rows.filter(r => {
       if (vState.cat !== "all" && r[3] !== vState.cat) return false;
       if (srs[r[0]]?.mastered) return false;
+      if (vState.sessionSkipped.has(r[0])) return false;
       if (srs[r[0]]?.due && srs[r[0]].due > today) return false;
       return true;
     }).slice(0, 60);
@@ -127,26 +141,28 @@ export async function renderVocabPage(host) {
         <div style="display:flex;gap:8px;margin-bottom:12px">
           <input id="inpVocabSearch" class="input" style="flex:1" placeholder="输入英文单词或中文释义搜索…" value="${esc(vState.search)}" />
         </div>
-        <div class="task-list" style="max-height:480px;overflow-y:auto">
-          ${data.rows.filter(r => !vState.search || (r[0] + " " + r[2]).toLowerCase().includes(vState.search.toLowerCase())).slice(0, 50).map(r => `
-            <div class="vocab-pos-row" style="justify-content:space-between;align-items:center">
-              <div><strong>${esc(r[0])}</strong> <span class="badge">${esc(r[3])}</span><div class="card-sub">${esc(r[2])}</div></div>
-              <button type="button" class="btn sm" data-speak="${esc(r[0])}">🔊</button>
-            </div>
-          `).join("")}
-        </div>
+        <div id="vocabBrowseList" class="task-list" style="max-height:480px;overflow-y:auto"></div>
       ` : (curRow ? `
-        <div class="vocab-stage">
+        <div class="vocab-stage" id="vocabStageRoot">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <span class="badge english">${esc(curRow[3])}</span>
             <span class="card-sub tabular">当前队列剩余 ${queue.length} 词</span>
           </div>
-          <div class="vocab-word">${esc(curRow[0])}</div>
+          ${vState.mode === "dict" && !vState.reveal ? `
+            <div class="vocab-word" style="letter-spacing:3px;color:var(--brand)">${esc(curRow[0][0] + " " + "_ ".repeat(Math.max(1, curRow[0].length - 2)) + (curRow[0].length > 1 ? curRow[0].slice(-1) : ""))}</div>
+            <div class="card-sub" style="margin-bottom:8px;color:var(--text-main)">${esc(curRow[2])}</div>
+          ` : `<div class="vocab-word">${esc(curRow[0])}</div>`}
           <div style="display:flex;justify-content:center;gap:8px;margin-bottom:10px">
             <button type="button" class="btn sm" data-speak="${esc(curRow[0])}">🔊 朗读</button>
-            <button type="button" class="btn sm pri" id="btnVocabFlip">${vState.reveal ? "隐藏释义" : "显示中文释义 (空格)"}</button>
+            <button type="button" class="btn sm pri" id="btnVocabFlip">${vState.reveal ? (vState.mode === "dict" ? "隐藏拼写" : "隐藏释义") : (vState.mode === "dict" ? "查看正确拼写 (空格)" : "显示中文释义 (空格)")}</button>
           </div>
-          ${vState.mode === "dict" ? `<input id="inpDict" class="input" style="max-width:300px;margin:8px auto;text-align:center" placeholder="盲听拼写输入…" />` : ""}
+          ${vState.mode === "dict" ? `
+            <div style="display:flex;justify-content:center;gap:6px;margin:8px auto;max-width:360px">
+              <input id="inpDict" class="input" style="flex:1;text-align:center" placeholder="盲听拼写后按回车核对…" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn sm pri" id="btnCheckDict">核对</button>
+            </div>
+            ${vState.dictFeedback ? `<div style="font-size:13px;font-weight:700;margin-top:4px;color:${vState.dictFeedback.startsWith("✅") ? "var(--ok)" : "var(--danger)"}">${esc(vState.dictFeedback)}</div>` : ""}
+          ` : ""}
           ${vState.reveal ? `<div class="vocab-meanings">${renderPosMeanings(curRow[0], curRow[2], marks)}</div>` : ""}
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px">
             <button type="button" class="btn sm" id="btnVocabPrev" ${vState.history.length ? "" : "disabled"}>← 上一个</button>
@@ -156,7 +172,7 @@ export async function renderVocabPage(host) {
             <button type="button" class="btn sm soft" data-rate="4">4 ✓ 已斩词</button>
           </div>
         </div>
-      ` : `<div style="text-align:center;padding:40px">🎉 当前队列已全部过完！</div>`)}
+      ` : `<div style="text-align:center;padding:40px">🎉 当前队列已全部过完！ <button type="button" class="btn sm pri" id="btnResetSessionQueue" style="margin-left:8px">再刷一遍未斩词</button></div>`)}
     </div>
 
     <!-- 底部双栏伴学区：背词统计与标星难词 + 今日四单元分布与快捷键 -->
@@ -235,8 +251,9 @@ export async function renderVocabPage(host) {
   `;
 
   const rerender = () => renderVocabPage(host);
-  host.querySelectorAll("[data-vscope]").forEach(b => b.addEventListener("click", () => { vState.scope = b.dataset.vscope; vState.backIdx = -1; vState.reveal = false; rerender(); }));
-  host.querySelectorAll("[data-vmode]").forEach(b => b.addEventListener("click", () => { vState.mode = b.dataset.vmode; vState.reveal = false; rerender(); }));
+  host.querySelectorAll("[data-vscope]").forEach(b => b.addEventListener("click", () => { vState.scope = b.dataset.vscope; vState.backIdx = -1; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
+  host.querySelectorAll("[data-vmode]").forEach(b => b.addEventListener("click", () => { vState.mode = b.dataset.vmode; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
+  host.querySelector("#btnResetSessionQueue")?.addEventListener("click", () => { vState.sessionSkipped.clear(); vState.sessionRetry = []; rerender(); });
   host.querySelector("#btnOpenDayPdf")?.addEventListener("click", () => openPdfReader({ src: plan.pdfUrl, title: `Day ${plan.dayNo}（单元 ${plan.start + 1}–${plan.end}）重点单词 PDF`, pdfKey: "vocab_day_" + plan.dayNo }));
   host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./vocab-pdf-v7/all.pdf?v=217", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
   host.querySelector("#btnTogglePdfDir")?.addEventListener("click", () => host.querySelector("#vocabPdfDir")?.classList.toggle("hidden"));
@@ -247,7 +264,47 @@ export async function renderVocabPage(host) {
   }));
   host.querySelectorAll("[data-speak]").forEach(b => b.addEventListener("click", () => speakWord(b.dataset.speak)));
   host.querySelector("#btnVocabFlip")?.addEventListener("click", () => { vState.reveal = !vState.reveal; rerender(); });
-  host.querySelector("#inpVocabSearch")?.addEventListener("input", e => { vState.search = e.target.value; rerender(); });
+
+  // 词库检索局部刷新（不销毁输入框，绝不丢焦点）
+  const renderBrowseList = () => {
+    const listEl = host.querySelector("#vocabBrowseList");
+    if (!listEl) return;
+    const q = vState.search.trim().toLowerCase();
+    const hits = data.rows.filter(r => !q || (r[0] + " " + r[2]).toLowerCase().includes(q)).slice(0, 60);
+    listEl.innerHTML = hits.length ? hits.map(r => `
+      <div class="vocab-pos-row" style="justify-content:space-between;align-items:center">
+        <div><strong>${esc(r[0])}</strong> <span class="badge">${esc(r[3])}</span><div class="card-sub">${esc(r[2])}</div></div>
+        <button type="button" class="btn sm" data-speak="${esc(r[0])}">🔊</button>
+      </div>
+    `).join("") : `<div class="card-sub" style="text-align:center;padding:24px">未找到匹配单词</div>`;
+    listEl.querySelectorAll("[data-speak]").forEach(b => b.addEventListener("click", () => speakWord(b.dataset.speak)));
+  };
+  if (vState.mode === "browse") {
+    renderBrowseList();
+    host.querySelector("#inpVocabSearch")?.addEventListener("input", e => { vState.search = e.target.value; renderBrowseList(); });
+  }
+
+  // 盲听拼写核对
+  const checkDict = () => {
+    const inp = host.querySelector("#inpDict");
+    if (!inp || !curRow) return;
+    const val = inp.value.trim().toLowerCase();
+    const target = String(curRow[0]).trim().toLowerCase();
+    if (!val) return;
+    if (val === target) {
+      vState.dictFeedback = `✅ 拼写完全正确：${curRow[0]}`;
+      vState.reveal = true;
+      speakWord(curRow[0]);
+      rerender();
+    } else {
+      vState.dictFeedback = `❌ 拼写有误（正确拼写：${curRow[0]}），已标为待复习`;
+      vState.reveal = true;
+      speakWord(curRow[0]);
+      rerender();
+    }
+  };
+  host.querySelector("#btnCheckDict")?.addEventListener("click", checkDict);
+  host.querySelector("#inpDict")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); checkDict(); } });
 
   host.querySelectorAll("[data-star]").forEach(b => b.addEventListener("click", () => {
     const [w, k] = b.dataset.star.split("|");
@@ -260,6 +317,7 @@ export async function renderVocabPage(host) {
 
   const doRate = q => {
     if (!curRow) return;
+    const word = curRow[0];
     if (vState.backIdx >= 0) {
       vState.backIdx = -1;
     } else {
@@ -267,23 +325,52 @@ export async function renderVocabPage(host) {
       if (vState.history.length > 30) vState.history.shift();
     }
     const curSrs = lsGet(VOCAB_SRS_KEY, {});
-    const prev = curSrs[curRow[0]] || { reps: 0, iv: 0 };
+    const prev = curSrs[word] || { reps: 0, iv: 0 };
+    vState.sessionRetry = vState.sessionRetry.filter(x => x !== word);
     if (q === 4) {
-      curSrs[curRow[0]] = { reps: prev.reps + 1, iv: 999, mastered: true, due: "2099-12-31" };
+      curSrs[word] = { reps: prev.reps + 1, iv: 999, mastered: true, due: "2099-12-31" };
+      vState.sessionSkipped.add(word);
+    } else if (q === 1) {
+      curSrs[word] = { reps: prev.reps + 1, iv: 1, mastered: false, due: today };
+      vState.sessionRetry.push(word); // 放回本轮队尾稍后重现，不卡在当前词
     } else {
-      const iv = q === 1 ? 1 : (q === 2 ? 2 : Math.max(3, (prev.iv || 1) * 2));
+      const iv = q === 2 ? 2 : Math.max(3, (prev.iv || 1) * 2);
       const d = new Date(); d.setDate(d.getDate() + iv);
-      curSrs[curRow[0]] = { reps: prev.reps + 1, iv, mastered: false, due: d.toISOString().slice(0, 10) };
+      curSrs[word] = { reps: prev.reps + 1, iv, mastered: false, due: d.toISOString().slice(0, 10) };
+      vState.sessionSkipped.add(word);
     }
     lsSet(VOCAB_SRS_KEY, curSrs);
     vState.reveal = false;
+    vState.dictFeedback = "";
     rerender();
   };
-  host.querySelectorAll("[data-rate]").forEach(b => b.addEventListener("click", () => doRate(Number(b.dataset.rate))));
-  host.querySelector("#btnVocabPrev")?.addEventListener("click", () => {
+  const goPrev = () => {
     if (!vState.history.length) return;
     vState.backIdx = vState.backIdx < 0 ? vState.history.length - 1 : Math.max(0, vState.backIdx - 1);
     vState.reveal = true;
+    vState.dictFeedback = "";
     rerender();
-  });
+  };
+  host.querySelectorAll("[data-rate]").forEach(b => b.addEventListener("click", () => doRate(Number(b.dataset.rate))));
+  host.querySelector("#btnVocabPrev")?.addEventListener("click", goPrev);
+
+  // 绑定快捷键：空格翻面 / 1-4评分 / ←上一个（切离单词页或打开弹窗时自动忽略）
+  if (vocabKeyHandler) document.removeEventListener("keydown", vocabKeyHandler);
+  vocabKeyHandler = e => {
+    const stage = host.querySelector("#vocabStageRoot");
+    if (!stage || !stage.isConnected) {
+      document.removeEventListener("keydown", vocabKeyHandler);
+      vocabKeyHandler = null;
+      return;
+    }
+    if (document.querySelector(".modal-backdrop, .pdf-overlay, .fs-cd-overlay:not(.hidden)")) return;
+    if (/INPUT|TEXTAREA|SELECT/i.test(e.target?.tagName || "")) return;
+    if (e.code === "Space") { e.preventDefault(); vState.reveal = !vState.reveal; rerender(); }
+    else if (e.key === "1") doRate(1);
+    else if (e.key === "2") doRate(2);
+    else if (e.key === "3") doRate(3);
+    else if (e.key === "4") doRate(4);
+    else if (e.key === "ArrowLeft") goPrev();
+  };
+  document.addEventListener("keydown", vocabKeyHandler);
 }
