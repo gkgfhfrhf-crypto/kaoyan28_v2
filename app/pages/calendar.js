@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 日历与成绩（391天四科进度 + 阶段推进条 + Chart.js 成绩折线图 + 里程碑全览） */
+/* 28考研全周期打卡 (v1.0.0) · 日历与成绩（391天四科进度 + 阶段推进条 + Chart.js 成绩折线图 + 里程碑全览） */
 import { computeOverviewStats, SCHEDULE_DAYS, store } from "../core/storage.js";
 import { openModal, showToast } from "../core/modal.js";
 import { esc, todayIso } from "../core/utils.js";

@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 顶栏独立「自由笔记」工作台（兼容原有 kaoyan28_freenote_db_v97） */
+/* 28考研全周期打卡 (v1.0.0) · 顶栏独立「自由笔记」工作台（离线持久化存储） */
 import { esc, uid } from "../core/utils.js";
 import { showToast } from "../core/modal.js";
 
@@ -37,6 +37,16 @@ async function putNote(nb) {
   });
 }
 
+async function deleteNote(id) {
+  const db = await openNoteDb();
+  return new Promise(res => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => { db.close(); res(true); };
+    tx.onerror = () => { db.close(); res(false); };
+  });
+}
+
 let activeId = null;
 
 export async function renderNotesPage(host) {
@@ -63,20 +73,28 @@ export async function renderNotesPage(host) {
         ${cur ? `
           <div class="card-hd">
             <input id="inpNbTitle" class="input" style="font-weight:800;font-size:15px;flex:1" value="${esc(cur.title || "")}" />
-            <button id="btnSaveNb" type="button" class="btn sm pri">💾 保存</button>
+            <div style="display:flex;gap:6px;flex-shrink:0">
+              <button id="btnSaveNb" type="button" class="btn sm pri">💾 保存</button>
+              <button id="btnDelNb" type="button" class="btn sm danger">🗑️ 删除</button>
+            </div>
           </div>
           <textarea id="inpNbBody" class="textarea" style="flex:1;min-height:420px" placeholder="自由记录公式推导、错题总结或灵感…">${esc(cur.text || (cur.pages?.[0]?.text || ""))}</textarea>
-        ` : `<div style="flex:1;display:grid;place-items:center;color:var(--text-muted);font-size:14px">请在左侧新建或选择一本笔记</div>`}
+        ` : `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-muted);font-size:14px">
+          <span>暂无选中的笔记本</span>
+          <button id="btnNewNoteEmpty" type="button" class="btn pri">+ 新建第一本笔记</button>
+        </div>`}
       </div>
     </div>
   `;
 
-  host.querySelector("#btnNewNote").addEventListener("click", async () => {
+  const createNew = async () => {
     const nb = { id: uid("fn"), title: "新笔记 " + new Date().toLocaleDateString("zh-CN"), subject: "general", text: "", pages: [{ id: uid("pg"), text: "" }], updatedAt: Date.now() };
     await putNote(nb);
     activeId = nb.id;
     renderNotesPage(host);
-  });
+  };
+  host.querySelector("#btnNewNote").addEventListener("click", createNew);
+  host.querySelector("#btnNewNoteEmpty")?.addEventListener("click", createNew);
   host.querySelectorAll("[data-pick-nb]").forEach(b => b.addEventListener("click", () => { activeId = b.dataset.pickNb; renderNotesPage(host); }));
   host.querySelector("#btnSaveNb")?.addEventListener("click", async () => {
     if (!cur) return;
@@ -85,6 +103,13 @@ export async function renderNotesPage(host) {
     cur.updatedAt = Date.now();
     await putNote(cur);
     showToast("笔记已保存至本机 IndexedDB");
+    renderNotesPage(host);
+  });
+  host.querySelector("#btnDelNb")?.addEventListener("click", async () => {
+    if (!cur || !confirm(`确认删除笔记本「${cur.title || "未命名笔记"}」？`)) return;
+    await deleteNote(cur.id);
+    activeId = null;
+    showToast("已删除笔记本");
     renderNotesPage(host);
   });
 }

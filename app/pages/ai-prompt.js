@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 28考研(西大085401) AI 出题/制卷积木式提示词生成器（无大文本框） */
+/* 28考研全周期打卡 (v1.0.0) · 28考研(西大085401) AI 出题/制卷积木式提示词生成器（无大文本框） */
 import { SCHEDULE_MAP, store } from "../core/storage.js";
 import { openModal, showToast } from "../core/modal.js";
 import { esc } from "../core/utils.js";

@@ -1,5 +1,6 @@
-/* 28考研打卡 2.0 · 复试电路（初试结束后解锁刷题 + 锁定期间展示西大085401复试全景备忘） */
+/* 28考研全周期打卡 (v1.0.0) · 复试电路（初试结束前点击仅弹出锁定提示弹窗，初试结束后自动解锁 18 章刷题） */
 import { lsGet, lsSet, RETEST_GATE_KEY, RETEST_STATE_KEY } from "../core/storage.js";
+import { openModal } from "../core/modal.js";
 import { esc } from "../core/utils.js";
 
 const QIU_CHAPTERS = [
@@ -24,76 +25,39 @@ const QIU_CHAPTERS = [
 ];
 
 const OPEN_AT = new Date(2027, 11, 19, 17, 0, 0).getTime();
+let retestUi = { status: "all", q: "" };
+
+export function isRetestLocked() {
+  const gate = lsGet(RETEST_GATE_KEY, {});
+  return !(Boolean(gate.unlocked) || Date.now() >= OPEN_AT);
+}
+
+export function openRetestLockedModal() {
+  const leftMs = Math.max(0, OPEN_AT - Date.now());
+  const daysLeft = Math.max(0, Math.floor(leftMs / 86400000));
+  openModal({
+    title: "🔒 复试电路 · 初试结束后自动解锁",
+    bodyHtml: `
+      <div style="text-align:center;padding:8px 6px">
+        <div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.38);display:grid;place-items:center;font-size:26px">🔒</div>
+        <h3 style="margin:0 0 8px;font-size:16px;color:var(--text-strong)">当前处于初试备考阶段，复试模块已锁定</h3>
+        <p class="card-sub" style="line-height:1.7;max-width:440px;margin:0 auto 14px">
+          现阶段请把 <strong>100% 精力聚焦在初试四科</strong>（数学二 / 西大 844 信号 / 英语二 / 政治）。初试收官后将自动开放邱关源《电路》18 章三轮打卡与复试 21 套卷。
+        </p>
+        <div style="padding:12px 16px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);display:inline-flex;flex-direction:column;gap:4px;min-width:260px">
+          <span style="font-size:12px;color:var(--text-muted)">距离自动解锁还剩</span>
+          <strong class="tabular" style="font-size:28px;color:var(--brand);line-height:1.15">${daysLeft} 天</strong>
+          <span style="font-size:11.5px;color:var(--text-muted)">预计 2027 年 12 月 19 日 17:00 自动开启</span>
+        </div>
+      </div>
+    `,
+    footerHtml: `<button type="button" class="btn pri" data-close-modal>知道了，继续初试复习</button>`
+  });
+}
 
 export function renderRetestPage(host, navigate) {
-  const gate = lsGet(RETEST_GATE_KEY, {});
-  const unlocked = Boolean(gate.unlocked) || Date.now() >= OPEN_AT;
-  const daysLeft = Math.max(0, Math.round((OPEN_AT - Date.now()) / 86400000));
-
-  if (!unlocked) {
-    host.innerHTML = `
-      <div class="card retest-lock-hero">
-        <div style="font-size:40px;margin-bottom:8px">🔒</div>
-        <h2 class="card-title" style="justify-content:center;font-size:17px">复试电路 · 初试结束后自动解锁打卡</h2>
-        <p class="card-sub" style="max-width:520px;margin:8px auto 14px">
-          距离初试收官还有 <strong class="tabular" style="color:var(--brand)">${daysLeft}</strong> 天（预计 2027 年 12 月 19 日 17:00 自动开启 18 章精刷打卡）。现阶段请把 100% 精力聚焦在初试四科！
-        </p>
-        <button type="button" class="btn sm pri" id="btnRetestBackToday">📅 回到今日初试打卡</button>
-      </div>
-
-      <div class="grid-2">
-        <div class="card tone-indigo">
-          <div class="card-hd" style="margin-bottom:10px">
-            <div>
-              <h3 class="card-title">📘 邱关源《电路》核心知识脉络（预览）</h3>
-              <p class="card-sub">解锁后将开启逐章勾选与重点标注，此处仅作全局心中有数</p>
-            </div>
-          </div>
-          <div class="retest-blocks">
-            <div class="retest-block" style="border-left-color:#3b82f6">
-              <strong>模块一 · 直流电阻与电路定理（Ch.1–5）</strong>
-              <div class="card-sub">KCL/KVL、节点电压法、戴维南/诺顿等效、最大功率传输、理想运放虚短虚断</div>
-            </div>
-            <div class="retest-block" style="border-left-color:#14b8a6">
-              <strong>模块二 · 动态电路时域与复频域（Ch.6–7、14）</strong>
-              <div class="card-sub">一阶三要素法、二阶响应、拉普拉斯变换 s 域等效（与初试 844 信号高度互通！）</div>
-            </div>
-            <div class="retest-block" style="border-left-color:#f59e0b">
-              <strong>模块三 · 正弦稳态、耦合与三相（Ch.8–12）</strong>
-              <div class="card-sub">相量法、复功率、串并联谐振、互感去耦与理想变压器、对称三相电路</div>
-            </div>
-            <div class="retest-block" style="border-left-color:#8b5cf6">
-              <strong>模块四 · 二端口与进阶网络（Ch.13、15–18）</strong>
-              <div class="card-sub">Z/Y/H/T 二端口参数与互易对称条件、状态方程、非正弦周期有效值</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card tone-mint">
-          <div class="card-hd" style="margin-bottom:10px">
-            <div>
-              <h3 class="card-title">🗺️ 初试后 60 天复试推进路线</h3>
-              <p class="card-sub">西南大学 085401 新一代电子信息技术专硕 · 参考规划</p>
-            </div>
-          </div>
-          <div class="retest-blocks">
-            <div class="retest-block" style="border-left-color:#0ea5e9">
-              <strong>阶段 1 · 12月下旬 – 1月（初试后轻启）</strong>
-              <div class="card-sub">利用 844 信号拉氏变换余温，速通邱关源《电路》核心例题与课后经典题</div>
-            </div>
-            <div class="retest-block" style="border-left-color:#10b981">
-              <strong>阶段 2 · 2月（出分前后集中冲刺）</strong>
-              <div class="card-sub">精刷西大复试电路历年真题与计算大题，同步准备英文自我介绍与专业词汇</div>
-            </div>
-            <div class="retest-block" style="border-left-color:#f97316">
-              <strong>阶段 3 · 3月（综合面试模拟）</strong>
-              <div class="card-sub">梳理本科课程设计/毕设/电子竞赛项目问答，全真模拟问答节奏</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-    host.querySelector("#btnRetestBackToday")?.addEventListener("click", () => navigate?.("today"));
+  if (isRetestLocked()) {
+    openRetestLockedModal();
     return;
   }
 
@@ -101,34 +65,65 @@ export function renderRetestPage(host, navigate) {
   const doneCnt = QIU_CHAPTERS.filter(c => st.chapters["q" + c[0]]).length;
 
   host.innerHTML = `
-    <div class="card">
-      <div class="card-hd">
+    <div class="card tone-indigo">
+      <div class="card-hd" style="margin-bottom:10px">
         <div>
           <h2 class="card-title">⚡ 复试电路 · 邱关源 18 章</h2>
-          <p class="card-sub">已完成 ${doneCnt} / 18 章</p>
+          <p class="card-sub">已完成 ${doneCnt} / 18 章 · 支持按完成状态筛选与关键词检索</p>
+        </div>
+        <span id="retestHitBadge" class="badge ok tabular">${doneCnt} / 18 章</span>
+      </div>
+      <div class="filter-toolbar">
+        <div class="filter-row">
+          <span class="filter-lbl">筛选</span>
+          <div class="pill-tabs">
+            <button type="button" class="pill-tab ${retestUi.status === "all" ? "is-active" : ""}" data-rst="all">全部 (18)</button>
+            <button type="button" class="pill-tab ${retestUi.status === "todo" ? "is-active" : ""}" data-rst="todo">未完成 (${18 - doneCnt})</button>
+            <button type="button" class="pill-tab ${retestUi.status === "done" ? "is-active" : ""}" data-rst="done">已完成 (${doneCnt})</button>
+          </div>
+          <input id="inpRetestSearch" class="input" style="flex:1;min-width:180px;padding:5px 10px" placeholder="搜索章节名或考点（如 戴维南 / 拉氏 / 二端口）…" value="${esc(retestUi.q)}" />
         </div>
       </div>
-      <div class="grid-2">
-        ${QIU_CHAPTERS.map(([no, name, desc]) => {
-          const checked = Boolean(st.chapters["q" + no]);
-          return `
-            <label class="task-card ${checked ? "is-done" : ""}" style="flex-direction:row;align-items:center;cursor:pointer">
-              <input type="checkbox" class="task-check" data-qch="${no}" ${checked ? "checked" : ""} />
-              <div>
-                <div class="task-title" style="font-size:13.5px">第 ${no} 章 · ${esc(name)}</div>
-                <div class="card-sub">${esc(desc)}</div>
-              </div>
-            </label>
-          `;
-        }).join("")}
-      </div>
+      <div id="retestChGrid" class="grid-2"></div>
     </div>
   `;
 
-  host.querySelectorAll("[data-qch]").forEach(ck => ck.addEventListener("change", () => {
-    const cur = lsGet(RETEST_STATE_KEY, { chapters: {} });
-    cur.chapters["q" + ck.dataset.qch] = ck.checked;
-    lsSet(RETEST_STATE_KEY, cur);
-    renderRetestPage(host, navigate);
+  const renderGrid = () => {
+    const curSt = lsGet(RETEST_STATE_KEY, { chapters: {} });
+    const q = retestUi.q.trim().toLowerCase();
+    const list = QIU_CHAPTERS.filter(([no, name, desc]) => {
+      const done = Boolean(curSt.chapters["q" + no]);
+      if (retestUi.status === "todo" && done) return false;
+      if (retestUi.status === "done" && !done) return false;
+      if (q && !`第${no}章 ${name} ${desc}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const grid = host.querySelector("#retestChGrid");
+    if (!grid) return;
+    grid.innerHTML = list.length ? list.map(([no, name, desc]) => {
+      const checked = Boolean(curSt.chapters["q" + no]);
+      return `
+        <label class="task-card ${checked ? "is-done" : ""}" style="flex-direction:row;align-items:center;cursor:pointer">
+          <input type="checkbox" class="task-check" data-qch="${no}" ${checked ? "checked" : ""} />
+          <div>
+            <div class="task-title" style="font-size:13.5px">第 ${no} 章 · ${esc(name)}</div>
+            <div class="card-sub">${esc(desc)}</div>
+          </div>
+        </label>
+      `;
+    }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:28px;color:var(--text-muted)">未找到匹配章节</div>`;
+    grid.querySelectorAll("[data-qch]").forEach(ck => ck.addEventListener("change", () => {
+      const cur = lsGet(RETEST_STATE_KEY, { chapters: {} });
+      cur.chapters["q" + ck.dataset.qch] = ck.checked;
+      lsSet(RETEST_STATE_KEY, cur);
+      renderRetestPage(host, navigate);
+    }));
+  };
+  renderGrid();
+  host.querySelectorAll("[data-rst]").forEach(b => b.addEventListener("click", () => {
+    retestUi.status = b.dataset.rst;
+    host.querySelectorAll("[data-rst]").forEach(x => x.classList.toggle("is-active", x.dataset.rst === retestUi.status));
+    renderGrid();
   }));
+  host.querySelector("#inpRetestSearch").addEventListener("input", e => { retestUi.q = e.target.value; renderGrid(); });
 }

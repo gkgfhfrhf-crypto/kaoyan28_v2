@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
+/* 28考研全周期打卡 (v1.0.0) · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
 import { idbDelete, idbGetAll, idbPut, lsGet, lsSet } from "../core/storage.js";
 import { loadBuiltinPracticeIndex } from "../core/data-loader.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";

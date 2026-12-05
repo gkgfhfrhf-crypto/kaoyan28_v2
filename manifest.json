@@ -1,30 +1,16 @@
 {
- "name": "28考研全周期每日打卡与进度管理",
- "short_name": "28考研打卡",
- "description": "2028考研391天全周期打卡、四科独立分区工作台、真题通关矩阵、逐题丢分分析与离线PWA",
- "start_url": "./",
- "scope": "./",
- "display": "standalone",
- "orientation": "any",
- "background_color": "#F6F8FB",
- "theme_color": "#00BFFF",
- "icons": [
-  {
-   "src": "icon-192.png",
-   "sizes": "192x192",
-   "type": "image/png"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png"
-  },
-  {
-   "src": "icon-maskable-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
- ],
- "id": "./"
+  "name": "28考研全周期打卡 · 西大844",
+  "short_name": "28考研打卡",
+  "description": "28考研（西南大学 085401 · 844 信号与系统 / 数二 / 英语二 / 政治）全周期离线备考打卡系统 v1.0",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF7E8",
+  "theme_color": "#0284C7",
+  "orientation": "any",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

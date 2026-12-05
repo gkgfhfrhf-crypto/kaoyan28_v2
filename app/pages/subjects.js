@@ -1,20 +1,91 @@
-/* 28考研打卡 2.0 · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
+/* 28考研全周期打卡 (v1.0.0) · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
 import { ensureSignalPages } from "../core/data-loader.js";
-import { idbDelete, idbGetAll, idbPut, SCHEDULE_DAYS, store } from "../core/storage.js";
+import { getEffectiveTasks, idbDelete, idbGetAll, idbPut, SCHEDULE_DAYS, store } from "../core/storage.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { manualTranslate } from "../core/translate.js";
-import { esc, fmtBytes, speakWord, SUBJECT_META, uid } from "../core/utils.js";
+import { esc, fmtBytes, speakWord, SUBJECT_META, todayIso, uid } from "../core/utils.js";
 
 let engTab = "plan"; // plan | listening | reading | translate
 let activeAudioUrl = "";
+
+// 每个学科独立维护月历与多维筛选状态（切换科目不串状态）
+const subUiState = Object.create(null);
+function getSubUi(subId, tasks) {
+  if (!subUiState[subId]) {
+    const firstDate = tasks.find(x => !x.done)?.date || tasks[0]?.date || todayIso();
+    const [y, m] = firstDate.split("-").map(Number);
+    subUiState[subId] = { year: y, month: m, pickDate: "", phase: "all", cat: "all", status: "all", q: "" };
+  }
+  return subUiState[subId];
+}
+
+function getSubjectCats(subId) {
+  if (subId === "math") {
+    return [
+      { id: "all", label: "全部类型" },
+      { id: "gaoshu", label: "高数" },
+      { id: "xiandai", label: "线代" },
+      { id: "exam", label: "考卷 / 真题" },
+      { id: "review", label: "刷题 / 复盘" }
+    ];
+  }
+  if (subId === "signal") {
+    return [
+      { id: "all", label: "全部类型" },
+      { id: "new", label: "新知 / 基础" },
+      { id: "drill", label: "强化刷题" },
+      { id: "review", label: "复盘 / 回炉" },
+      { id: "exam", label: "考卷 / 真题" }
+    ];
+  }
+  if (subId === "english") {
+    return [
+      { id: "all", label: "全部类型" },
+      { id: "vocab_read", label: "词汇 / 阅读" },
+      { id: "write_trans", label: "作文 / 翻译" },
+      { id: "exam", label: "考卷 / 真题" }
+    ];
+  }
+  return [
+    { id: "all", label: "全部类型" },
+    { id: "theory", label: "马原 / 刷题" },
+    { id: "memo", label: "背诵 / 分析题" },
+    { id: "sprint", label: "肖八 / 肖四冲刺" }
+  ];
+}
+
+function matchSubCat(subId, item, cat) {
+  if (cat === "all") return true;
+  const txt = `${item.task.title || ""} ${item.task.detail || ""} ${item.phase || ""}`;
+  if (subId === "math") {
+    if (cat === "exam") return Boolean(item.task.is_exam) || /真题|考卷|试卷|模考/.test(txt);
+    if (cat === "xiandai") return /线代|矩阵|行列式|向量|特征值|二次型/.test(txt);
+    if (cat === "gaoshu") return /高数|笔记|积分|微分|极限|中值|导数|严选/.test(txt) && !/线代/.test(txt);
+    if (cat === "review") return /刷题|复盘|清零|错题|回炉|提速|二刷|三刷/.test(txt);
+  } else if (subId === "signal") {
+    if (cat === "exam") return Boolean(item.task.is_exam) || /真题|考卷|试卷|模考/.test(txt);
+    if (cat === "new") return /新知|一轮|二轮|基础/.test(txt) && !item.task.is_exam;
+    if (cat === "drill") return /强化|刷题|母题|计算|专题/.test(txt) && !item.task.is_exam;
+    if (cat === "review") return /复盘|回炉|清零|错题|二刷|三刷|稳态/.test(txt);
+  } else if (subId === "english") {
+    if (cat === "exam") return Boolean(item.task.is_exam) || /真题实战|验收卷|模考|整卷/.test(txt);
+    if (cat === "write_trans") return /作文|写作|翻译|模板/.test(txt);
+    if (cat === "vocab_read") return /词汇|单词|阅读|长难句|完形|新题型/.test(txt);
+  } else if (subId === "politics") {
+    if (cat === "sprint") return /肖八|肖四|冲刺|押题|模考/.test(txt);
+    if (cat === "memo") return /背诵|背记|分析题|大题|框架|腿姐/.test(txt);
+    if (cat === "theory") return /马原|史纲|毛中特|思修|选择|1000题|刷题/.test(txt);
+  }
+  return true;
+}
 
 export async function renderSubjectPage(host, subId, navigate) {
   const meta = SUBJECT_META[subId] || SUBJECT_META.math;
   const tasks = [];
   let doneCnt = 0;
   for (const d of SCHEDULE_DAYS) {
-    for (const t of d.tasks) {
-      if (t.id === subId) {
+    for (const t of getEffectiveTasks(d.date)) {
+      if (t.id === subId || t.subKey === subId) {
         const done = Boolean(store.state.checkins[d.date]?.[t.id]?.done);
         if (done) doneCnt++;
         tasks.push({ date: d.date, phase: d.phase, task: t, done });
@@ -37,7 +108,7 @@ export async function renderSubjectPage(host, subId, navigate) {
       <div class="card-hd">
         <div>
           <h2 class="card-title">${esc(meta.name)}</h2>
-          <p class="card-sub">全周期共 ${tasks.length} 次排期任务 · 已完成 ${doneCnt} 次 (${pct}%)</p>
+          <p id="subSubtitle" class="card-sub">全周期共 ${tasks.length} 次排期任务 · 已完成 ${doneCnt} 次 (${pct}%)</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${subId === "english" ? `<button type="button" class="btn sm pri" id="btnGoVocabCenter">📚 6026 单词中心</button>` : ""}
@@ -53,7 +124,7 @@ export async function renderSubjectPage(host, subId, navigate) {
         </div>
         <div class="kpi-card" style="padding:10px 13px">
           <div class="kpi-label">已完成进度</div>
-          <div class="kpi-val tabular" style="font-size:20px;color:var(--ok)">${pct}% <span class="card-sub">${doneCnt}/${tasks.length}</span></div>
+          <div id="subDoneKpi" class="kpi-val tabular" style="font-size:20px;color:var(--ok)">${pct}% <span class="card-sub">${doneCnt}/${tasks.length}</span></div>
         </div>
         <div class="kpi-card" style="padding:10px 13px">
           <div class="kpi-label">含正式模考</div>
@@ -83,26 +154,234 @@ export async function renderSubjectPage(host, subId, navigate) {
   host.querySelectorAll("[data-etab]").forEach(b => b.addEventListener("click", () => { engTab = b.dataset.etab; renderSubjectPage(host, subId, navigate); }));
 
   if (subId !== "english" || engTab === "plan") {
+    const ui = getSubUi(subId, tasks);
+    const phases = Array.from(new Set(tasks.map(x => x.phase).filter(Boolean)));
+    const cats = getSubjectCats(subId);
+    const dayMap = new Map();
+    for (const x of tasks) {
+      if (!dayMap.has(x.date)) dayMap.set(x.date, []);
+      dayMap.get(x.date).push(x);
+    }
+
     body.innerHTML = `
-      <div class="task-list" style="max-height:620px;overflow-y:auto">
-        ${tasks.map(x => `
-          <div class="task-card sub-${esc(subId)} ${x.done ? "is-done" : ""}" style="padding:10px 13px">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-              <div style="min-width:0">
-                <div style="display:flex;gap:6px;align-items:center;margin-bottom:3px">
-                  <span class="badge tabular">${x.date}</span>
-                  <span class="badge">${esc(x.phase)}</span>
-                  ${x.task.is_exam ? `<span class="badge warn">考卷</span>` : ""}
-                </div>
-                <div class="task-title" style="font-size:13.5px">${esc(x.task.title)}</div>
-                ${x.task.detail ? `<div class="task-detail">${esc(x.task.detail)}</div>` : ""}
+      <div class="today-grid">
+        <!-- 左栏：分类 / 阶段 / 状态筛选 / 搜索 + 该科任务列表 -->
+        <div style="min-width:0">
+          <div class="filter-toolbar">
+            <div class="filter-row">
+              <span class="filter-lbl">阶段</span>
+              <div class="pill-tabs">
+                <button type="button" class="pill-tab ${ui.phase === "all" ? "is-active" : ""}" data-sphase="all">全部阶段</button>
+                ${phases.map(p => `<button type="button" class="pill-tab ${ui.phase === p ? "is-active" : ""}" data-sphase="${esc(p)}">${esc(p)}</button>`).join("")}
               </div>
-              <button type="button" class="btn sm soft" data-jump-day="${x.date}">跳至该日</button>
+            </div>
+            <div class="filter-row">
+              <span class="filter-lbl">分类</span>
+              <div class="pill-tabs">
+                ${cats.map(c => `<button type="button" class="pill-tab ${ui.cat === c.id ? "is-active" : ""}" data-scat="${c.id}">${esc(c.label)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="filter-row">
+              <span class="filter-lbl">筛选</span>
+              <select id="selSubStatus" class="select" style="padding:5px 9px;font-size:12px">
+                <option value="all" ${ui.status === "all" ? "selected" : ""}>全部状态</option>
+                <option value="todo" ${ui.status === "todo" ? "selected" : ""}>未完成</option>
+                <option value="done" ${ui.status === "done" ? "selected" : ""}>已完成</option>
+                <option value="exam" ${ui.status === "exam" ? "selected" : ""}>仅看考卷日</option>
+              </select>
+              <input id="inpSubSearch" class="input" style="flex:1;min-width:180px;padding:5px 10px" placeholder="搜索日期、章节或关键词（如 Ch.4 / 傅里叶 / 2027-01）…" value="${esc(ui.q)}" />
+              <span id="subHitBadge" class="badge tabular">${tasks.length} 项</span>
+              <button type="button" id="btnSubReset" class="btn sm ghost hidden">重置</button>
+            </div>
+            <div id="subDateChipRow" class="filter-row hidden">
+              <span class="badge sky tabular" id="subDateChipTxt"></span>
+              <button type="button" id="btnSubClearDate" class="btn sm soft">查看全部日期</button>
             </div>
           </div>
-        `).join("")}
+
+          <div id="subTaskList" class="task-list" style="max-height:680px;overflow-y:auto;padding-right:2px"></div>
+        </div>
+
+        <!-- 右栏：学科专属排期月历（一眼看清哪天有课/有安排/有考卷/已完成） -->
+        <aside class="today-aside">
+          <div class="side-cal-card" id="subCalBox"></div>
+        </aside>
       </div>
     `;
+
+    const renderSubCal = () => {
+      const calBox = body.querySelector("#subCalBox");
+      if (!calBox) return;
+      const y = ui.year;
+      const m = ui.month;
+      const firstDow = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const todayStr = todayIso();
+      let cells = "";
+      for (let i = 0; i < firstDow; i++) cells += `<div></div>`;
+      let monthPlanDays = 0;
+      let monthExamDays = 0;
+      let monthDoneDays = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const items = dayMap.get(iso) || [];
+        const hasPlan = items.length > 0;
+        const hasExam = items.some(x => x.task.is_exam);
+        const allDone = hasPlan && items.every(x => Boolean(store.state.checkins[iso]?.[x.task.id]?.done));
+        if (hasPlan) monthPlanDays++;
+        if (hasExam) monthExamDays++;
+        if (allDone) monthDoneDays++;
+
+        const titleTip = hasPlan ? items.map(x => `${x.task.time_range ? x.task.time_range + " " : ""}${x.task.title}`).join(" | ") : "当日无本学科排期";
+        cells += `
+          <button type="button" class="side-cal-cell ${hasPlan ? `has-plan sub-${subId}` : ""} ${ui.pickDate === iso ? "is-selected" : ""} ${iso === todayStr ? "is-today" : ""}" data-sub-cal="${iso}" title="${esc(titleTip)}">
+            <span>${d}</span>
+            <span class="side-cal-dots">
+              ${hasPlan ? `<i class="dot plan-${subId}"></i>` : ""}
+              ${hasExam ? `<i class="dot exam"></i>` : ""}
+              ${allDone ? `<i class="dot done"></i>` : ""}
+            </span>
+          </button>
+        `;
+      }
+
+      calBox.innerHTML = `
+        <div class="side-cal-hd">
+          <button id="subCalPrev" class="icon-btn sm" type="button" aria-label="上个月">‹</button>
+          <span class="side-cal-title tabular">${y}年${String(m).padStart(2, "0")}月</span>
+          <div style="display:flex;gap:4px">
+            <button id="subCalToday" class="btn sm ghost" type="button" style="padding:2px 6px;font-size:11px">今</button>
+            <button id="subCalNext" class="icon-btn sm" type="button" aria-label="下个月">›</button>
+          </div>
+        </div>
+        <div class="side-cal-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="side-cal-grid">${cells}</div>
+        <div class="side-cal-legend">
+          <span><i class="dot plan-${subId}"></i>有课/安排</span>
+          <span><i class="dot exam"></i>考卷日</span>
+          <span><i class="dot done"></i>已完成</span>
+        </div>
+        <div class="sub-cal-stat-row tabular">
+          <div class="sub-cal-stat"><b>${monthPlanDays}</b><span>本月安排</span></div>
+          <div class="sub-cal-stat"><b>${monthExamDays}</b><span>本月考卷</span></div>
+          <div class="sub-cal-stat"><b>${monthDoneDays}</b><span>本月已打卡</span></div>
+        </div>
+        <div class="card-sub" style="margin-top:8px;text-align:center">点击日历任意日期筛选当天任务（再点一次恢复全部）</div>
+      `;
+
+      calBox.querySelector("#subCalPrev").addEventListener("click", () => {
+        ui.month--; if (ui.month < 1) { ui.month = 12; ui.year--; }
+        renderSubCal();
+      });
+      calBox.querySelector("#subCalNext").addEventListener("click", () => {
+        ui.month++; if (ui.month > 12) { ui.month = 1; ui.year++; }
+        renderSubCal();
+      });
+      calBox.querySelector("#subCalToday").addEventListener("click", () => {
+        const t = todayIso();
+        const [ty, tm] = t.split("-").map(Number);
+        ui.year = ty; ui.month = tm;
+        renderSubCal();
+      });
+      calBox.querySelectorAll("[data-sub-cal]").forEach(b => b.addEventListener("click", () => {
+        const iso = b.dataset.subCal;
+        ui.pickDate = ui.pickDate === iso ? "" : iso;
+        renderSubCal();
+        renderSubList();
+      }));
+    };
+
+    const renderSubList = () => {
+      const q = ui.q.trim().toLowerCase();
+      const filtered = tasks.filter(x => {
+        const isDone = Boolean(store.state.checkins[x.date]?.[x.task.id]?.done);
+        if (ui.pickDate && x.date !== ui.pickDate) return false;
+        if (ui.phase !== "all" && x.phase !== ui.phase) return false;
+        if (!matchSubCat(subId, x, ui.cat)) return false;
+        if (ui.status === "todo" && isDone) return false;
+        if (ui.status === "done" && !isDone) return false;
+        if (ui.status === "exam" && !x.task.is_exam) return false;
+        if (q && !`${x.date} ${x.phase} ${x.task.title} ${x.task.detail || ""} ${x.task.time_range || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const badge = body.querySelector("#subHitBadge");
+      if (badge) badge.textContent = `${filtered.length} / ${tasks.length} 项`;
+      const isDirty = Boolean(ui.pickDate) || ui.phase !== "all" || ui.cat !== "all" || ui.status !== "all" || Boolean(q);
+      body.querySelector("#btnSubReset")?.classList.toggle("hidden", !isDirty);
+
+      const chipRow = body.querySelector("#subDateChipRow");
+      const chipTxt = body.querySelector("#subDateChipTxt");
+      if (chipRow && chipTxt) {
+        chipRow.classList.toggle("hidden", !ui.pickDate);
+        if (ui.pickDate) chipTxt.textContent = `📅 当前日历筛选：${ui.pickDate}（${filtered.length} 项安排）`;
+      }
+
+      const listEl = body.querySelector("#subTaskList");
+      if (!listEl) return;
+      listEl.innerHTML = filtered.length ? filtered.map(x => {
+        const isDone = Boolean(store.state.checkins[x.date]?.[x.task.id]?.done);
+        return `
+          <div class="task-card sub-${esc(subId)} ${isDone ? "is-done" : ""}" style="padding:10px 13px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+              <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">
+                <input type="checkbox" class="task-check" data-sub-chk="${x.date}|${esc(x.task.id)}" ${isDone ? "checked" : ""} style="margin-top:2px" />
+                <div style="min-width:0;flex:1">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:3px">
+                    <span class="badge tabular">${x.date}</span>
+                    ${x.task.time_range ? `<span class="badge tabular">${esc(x.task.time_range)}</span>` : ""}
+                    <span class="badge">${esc(x.phase)}</span>
+                    ${x.task.is_exam ? `<span class="badge warn">考卷日</span>` : ""}
+                  </div>
+                  <div class="task-title" style="font-size:13.5px">${esc(x.task.title)}</div>
+                  ${x.task.detail ? `<div class="task-detail">${esc(x.task.detail)}</div>` : ""}
+                </div>
+              </div>
+              <button type="button" class="btn sm soft" data-jump-day="${x.date}" style="flex-shrink:0">跳至该日</button>
+            </div>
+          </div>
+        `;
+      }).join("") : `<div style="text-align:center;padding:34px 12px;color:var(--text-muted)">${ui.pickDate ? `${ui.pickDate} 当日无「${esc(meta.name)}」排期任务，可点上方「查看全部日期」或选择日历中带圆点的日期。` : "暂无符合筛选条件的排期任务，试试放宽条件或清空搜索词。"}</div>`;
+
+      listEl.querySelectorAll("[data-sub-chk]").forEach(ck => ck.addEventListener("change", () => {
+        const [d, tid] = ck.dataset.subChk.split("|");
+        store.toggleTask(d, tid, ck.checked);
+        const nowDone = tasks.filter(x => Boolean(store.state.checkins[x.date]?.[x.task.id]?.done)).length;
+        const nowPct = tasks.length ? Math.round((nowDone / tasks.length) * 100) : 0;
+        const subEl = host.querySelector("#subSubtitle");
+        if (subEl) subEl.textContent = `全周期共 ${tasks.length} 次排期任务 · 已完成 ${nowDone} 次 (${nowPct}%)`;
+        const kpiEl = host.querySelector("#subDoneKpi");
+        if (kpiEl) kpiEl.innerHTML = `${nowPct}% <span class="card-sub">${nowDone}/${tasks.length}</span>`;
+        renderSubCal();
+        renderSubList();
+      }));
+      listEl.querySelectorAll("[data-jump-day]").forEach(b => b.addEventListener("click", () => {
+        store.setDate(b.dataset.jumpDay);
+        navigate("today");
+      }));
+    };
+
+    renderSubCal();
+    renderSubList();
+
+    body.querySelectorAll("[data-sphase]").forEach(b => b.addEventListener("click", () => {
+      ui.phase = b.dataset.sphase;
+      body.querySelectorAll("[data-sphase]").forEach(x => x.classList.toggle("is-active", x.dataset.sphase === ui.phase));
+      renderSubList();
+    }));
+    body.querySelectorAll("[data-scat]").forEach(b => b.addEventListener("click", () => {
+      ui.cat = b.dataset.scat;
+      body.querySelectorAll("[data-scat]").forEach(x => x.classList.toggle("is-active", x.dataset.scat === ui.cat));
+      renderSubList();
+    }));
+    body.querySelector("#selSubStatus").addEventListener("change", e => { ui.status = e.target.value; renderSubList(); });
+    body.querySelector("#inpSubSearch").addEventListener("input", e => { ui.q = e.target.value; renderSubList(); });
+    body.querySelector("#btnSubClearDate").addEventListener("click", () => { ui.pickDate = ""; renderSubCal(); renderSubList(); });
+    body.querySelector("#btnSubReset").addEventListener("click", () => {
+      ui.pickDate = ""; ui.phase = "all"; ui.cat = "all"; ui.status = "all"; ui.q = "";
+      renderSubjectPage(host, subId, navigate);
+    });
   } else if (engTab === "listening") {
     const audios = allFiles.filter(f => f.category === "audio" || (f.mime || "").startsWith("audio/"));
     const scripts = allFiles.filter(f => f.category === "transcript");

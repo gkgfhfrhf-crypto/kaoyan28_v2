@@ -1,9 +1,9 @@
-/* 28考研打卡 · 极速分层离线 Service Worker (v181：全自动无感刷新 + 0ms版本化缓存 + 大题库独立缓存) */
-const APP_CACHE = "kaoyan28-app-v223";
-const STATIC_CACHE = "kaoyan28-static-v13";
+/* 28考研全周期打卡 · 西大844 (v1.0.0) 分层离线 Service Worker */
+const APP_CACHE = "kaoyan28-v1.0.0";
+const STATIC_CACHE = "kaoyan28-assets-v1.0.0";
 
-// 大体积静态库与稳定数据集：独立永久缓存，更新小版本时绝不重复下载（schedule-data.js 移出静态永久库，随 APP_CACHE 实时更新）
-const STATIC_RE = /\/(?:exam-vault(?:-meta|-sealed)?|knowledge-data|signal-pages|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\/6026[^/]*\.json$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
+// 大体积静态库与稳定离线资源（独立长期缓存，减少小版本更新流量）
+const STATIC_RE = /\/(?:exam-vault(?:-meta|-sealed)?|knowledge-data|signal-pages|plotter-data|pdf\.worker\.min|pdf\.min|math|lucide\.min|chart\.umd)\.js$|\/6026[^/]*\.json$|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -17,10 +17,6 @@ self.addEventListener("activate", (event) => {
           .filter((k) => k !== APP_CACHE && k !== STATIC_CACHE)
           .map((k) => caches.delete(k))
       ))
-      .then(async () => {
-        const cache = await caches.open(STATIC_CACHE);
-        await cache.delete(new URL("./vocab-data.js", self.registration.scope).href, { ignoreSearch: true });
-      })
       .then(() => self.clients.claim())
   );
 });
@@ -35,88 +31,48 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  let decodedPath = url.pathname;
-  try { decodedPath = decodeURIComponent(url.pathname); } catch (_) {}
-  const isNav = req.mode === "navigate" && !/\.pdf$/i.test(decodedPath);
-  const isStatic = STATIC_RE.test(decodedPath);
-  const isVersioned = url.searchParams.has("v");
-  const targetCacheName = isStatic ? STATIC_CACHE : APP_CACHE;
+  // HTML 入口：网络优先，离线回退缓存
+  if (req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html")) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(APP_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+    );
+    return;
+  }
 
+  // 大体积静态资源：缓存优先 + 后台补齐
+  if (STATIC_RE.test(url.pathname)) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((hit) => {
+          if (hit) return hit;
+          return fetch(req).then((res) => {
+            if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // 应用代码与样式：网络优先（确保新版本立刻生效），离线自动回退缓存
   event.respondWith(
-    caches.open(targetCacheName).then(async (cache) => {
-      // 1. 页面导航 (index.html)：网络优先（3.5s超时自动回退离线缓存），确保手机/平板/电脑点一次刷新即刻生效最新版，断网仍秒开
-      if (isNav) {
-        const navHit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html"));
-        try {
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 3500) : null;
-          const net = await fetch(req, Object.assign({ cache: "no-cache" }, ctrl ? { signal: ctrl.signal } : {}));
-          if (timer) clearTimeout(timer);
-          if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
-            await cache.put("./index.html", net.clone()).catch(() => {});
-            return net;
-          }
-        } catch (_) {}
-        if (navHit) return navHit;
-        try {
-          const net2 = await fetch(req);
-          if (net2 && net2.status === 200 && (net2.type === "basic" || net2.type === "cors")) {
-            cache.put("./index.html", net2.clone()).catch(() => {});
-          }
-          return net2;
-        } catch (e) {
-          return Response.error();
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(APP_CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
-      }
-
-      // 2. 静态大库 & 带 ?v= 版本号的资源：精确命中即 0ms 返回；回源时加 no-cache 防止命中浏览器旧 HTTP 磁盘缓存
-      if (isStatic || isVersioned) {
-        const exactHit = await cache.match(req);
-        if (exactHit) return exactHit;
-        try {
-          const net = await fetch(req, { cache: "no-cache" });
-          if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
-            cache.put(req, net.clone()).catch(() => {});
-          }
-          return net;
-        } catch (e) {
-          const fallbackHit = await cache.match(req, { ignoreSearch: true });
-          return fallbackHit || Response.error();
-        }
-      }
-
-      // 3. 其他同源小文件（manifest.json 等）：缓存优先，后台轻刷新
-      const hit = await cache.match(req, { ignoreSearch: true });
-      if (hit) {
-        event.waitUntil(
-          fetch(req).then((res) => {
-            if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
-              cache.put(req, res.clone()).catch(() => {});
-            }
-          }).catch(() => {})
-        );
-        return hit;
-      }
-
-      try {
-        const net = await fetch(req);
-        if (net && net.status === 200 && (net.type === "basic" || net.type === "cors")) {
-          cache.put(req, net.clone()).catch(() => {});
-        }
-        return net;
-      } catch (e) {
-        return Response.error();
-      }
-    })
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
-      for (const c of cs) { if ("focus" in c) return c.focus(); }
-      return self.clients.openWindow("./");
-    })
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });

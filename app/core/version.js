@@ -1,0 +1,4 @@
+/* 28考研全周期打卡 · 西大844 (v1.0.0) 版本元数据 */
+export const APP_VERSION = "1.0.0";
+export const APP_BUILD_TAG = "v1.0.0";
+export const APP_NAME = "28考研全周期打卡 · 西大844";

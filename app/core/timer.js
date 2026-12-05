@@ -1,6 +1,6 @@
 import { playExamBell } from "./audio.js";
 
-/* 28考研打卡 2.0 · 独立专注计时器 & 任务专注引擎（无番茄钟，支持临时事务记录、节点轻铃与宇宙星尘全屏） */
+/* 28考研全周期打卡 (v1.0.0) · 专注计时器与任务专注引擎（含屏幕常亮 WakeLock、临时事务暂停与考场节点轻铃） */
 export const TIMER_PRESETS = [
   { id: "180m", minutes: 180, label: "3小时 (180m)", title: "3小时标准考卷", sec: 180 * 60, isWriting: false },
   { id: "120m", minutes: 120, label: "2小时 (120m)", title: "2小时专注计时", sec: 120 * 60, isWriting: false },
@@ -40,7 +40,20 @@ export const timerEngine = {
   endAt: 0,
   tid: 0,
   affairTid: 0,
+  wakeLock: null,
   listeners: new Set(),
+
+  async acquireWake() {
+    try {
+      if ("wakeLock" in navigator && !this.wakeLock) {
+        this.wakeLock = await navigator.wakeLock.request("screen");
+        this.wakeLock.addEventListener("release", () => { this.wakeLock = null; });
+      }
+    } catch (_) {}
+  },
+  releaseWake() {
+    try { if (this.wakeLock) { this.wakeLock.release().catch(() => {}); this.wakeLock = null; } } catch (_) {}
+  },
 
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   getSnapshot() {
@@ -129,6 +142,7 @@ export const timerEngine = {
     if (this.activeAffair) this.clearActiveAffair(false);
     if (this.remSec <= 0) this.remSec = this.totalSec;
     this.running = true;
+    this.acquireWake();
     this.endAt = Date.now() + this.remSec * 1000;
     this.tid = setInterval(() => {
       const left = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
@@ -154,6 +168,7 @@ export const timerEngine = {
   },
   pause() {
     this.running = false;
+    this.releaseWake();
     if (this.tid) clearInterval(this.tid);
     this.tid = 0;
     this.emit();

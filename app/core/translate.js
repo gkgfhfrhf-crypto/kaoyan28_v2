@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 纯手动查词与句翻译（0ms 离线 6026 词库 + 手动触发在线句译） */
+/* 28考研全周期打卡 (v1.0.0) · 纯手动查词与句翻译（0ms 离线 6026 词库 + 手动触发在线句译） */
 import { ensureVocabData } from "./data-loader.js";
 
 export async function manualTranslate(text) {

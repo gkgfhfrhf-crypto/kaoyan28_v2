@@ -5,33 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0284C7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="28考研打卡 2.0" />
-  <title>28考研全周期打卡 2.0 · 西大844 / 数二 / 英语二 / 政治</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-title" content="28考研打卡" />
+  <title>28考研全周期打卡 · 西大844 / 数二 / 英语二 / 政治</title>
+  <link rel="manifest" href="./manifest.json?v=1.0.0" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app/styles/tokens.css?v=220" />
-  <link rel="stylesheet" href="./app/styles/layout.css?v=223" />
-  <link rel="stylesheet" href="./app/styles/components.css?v=223" />
-  <!-- 复用离线第三方库与核心静态数据资产 -->
+  <link rel="stylesheet" href="./app/styles/tokens.css?v=1.0.0" />
+  <link rel="stylesheet" href="./app/styles/layout.css?v=1.0.0" />
+  <link rel="stylesheet" href="./app/styles/components.css?v=1.0.0" />
+  <!-- 离线第三方库与核心静态数据资产 -->
   <script defer src="./chart.umd.js"></script>
   <script defer src="./lucide.min.js"></script>
   <script defer src="./pdf.min.js"></script>
-  <script src="./schedule-data.js?v=220"></script>
+  <script src="./schedule-data.js?v=1.0.0"></script>
   <script>window.SCHEDULE_DATA = typeof SCHEDULE_DATA !== "undefined" ? SCHEDULE_DATA : [];</script>
-  <script src="./exam-vault-meta.js?v=220"></script>
-  <script src="./src/core/math-pretty.js?v=223"></script>
+  <script src="./exam-vault-meta.js?v=1.0.0"></script>
+  <script src="./src/core/math-pretty.js?v=1.0.0"></script>
 </head>
 <body>
   <div id="appShell" class="app-shell">
-    <!-- 顶部栏（原版暖金星尘顶栏，零改动） -->
+    <!-- 顶部栏 -->
     <header id="mainTopbar" class="topbar">
       <div class="topbar-left">
         <button id="btnToggleSidebar" class="icon-btn mobile-only" type="button" aria-label="切换菜单">☰</button>
         <div class="brand" id="btnBrandHome" role="button" tabindex="0">
           <span class="brand-logo"><i data-lucide="graduation-cap" class="topbar-ico-lg"></i></span>
           <div class="brand-text">
-            <div class="brand-title">28考研全周期打卡 · 西大844</div>
+            <div class="brand-title">28考研全周期打卡 · 西大844 <span style="font-size:10.5px;font-weight:700;opacity:.75;margin-left:4px">v1.0</span></div>
             <div class="brand-sub">2026.11.23 – 2027.12.18 · 391天逐日规划（预计初试第一天，具体以官方通知为准）</div>
           </div>
         </div>
@@ -44,11 +44,12 @@
       </nav>
 
       <div class="topbar-right">
-        <button id="miniTimerPill" class="mini-timer-pill hidden" type="button" title="点击返回专注计时器">
+        <button id="miniTimerPill" class="mini-timer-pill hidden" type="button" title="点击返回计时器">
           <span class="mini-timer-dot"></span>
-          <span id="miniTimerText" class="tabular">00:00</span>
+          <span id="miniTimerText" class="tabular">00:00:00</span>
         </button>
-        <div class="topbar-dock">
+
+        <div class="topbar-dock" aria-label="快捷工具">
           <button id="btnGlobalSearch" class="dock-btn" type="button" title="全局搜索 (Ctrl+K)">
             <i data-lucide="search" class="topbar-ico"></i><span>搜索</span>
           </button>
@@ -76,11 +77,12 @@
               <button type="button" data-action="export-backup">导出本地完整备份 (.json)</button>
               <button type="button" data-action="import-backup">导入备份文件 (.json)</button>
               <div class="dropdown-divider"></div>
-              <div class="dropdown-group-title">📋 安排导出</div>
+              <div class="dropdown-group-title">📋 计划导出与重排</div>
               <button type="button" data-action="export-plan-all">导出全部安排（AI 重排用）</button>
               <button type="button" data-action="export-plan-from-today">导出精简安排（今日起）</button>
+              <button type="button" data-action="import-plan">导入 AI 重排计划 (.json)</button>
               <div class="dropdown-divider"></div>
-              <div class="dropdown-group-title">✨ 界面特效</div>
+              <div class="dropdown-group-title">✨ 界面与版本</div>
               <button type="button" data-action="toggle-particles" class="dropdown-row-between">
                 <span>✨ 星尘粒子特效</span>
                 <span id="particlesStatusBadge" class="badge badge-sky">已开启</span>
@@ -103,7 +105,7 @@
 
           <button class="nav-item" data-route="vocab" type="button">
             <span class="nav-ico">📚</span><span class="nav-label">6026 单词中心</span>
-            <span class="nav-badge">V7</span>
+            <span class="nav-badge">6026</span>
           </button>
 
           <button class="nav-item" data-route="practice" type="button">
@@ -165,10 +167,10 @@
     </div>
   </div>
 
-  <!-- 全局顶层挂载点（弹窗 / PDF批注阅读器 / Toast，永不被父级层级劫持） -->
+  <!-- 全局顶层挂载点（弹窗 / PDF批注阅读器 / Toast） -->
   <div id="modalRoot"></div>
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
 
-  <script type="module" src="./app/main.js?v=223"></script>
+  <script type="module" src="./app/main.js?v=1.0.0"></script>
 </body>
 </html>

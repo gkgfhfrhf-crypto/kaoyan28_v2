@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 统一弹窗、Toast 与 站内 PDF 批注/9档自动滚动/右侧草稿分屏播放器 */
+/* 28考研全周期打卡 (v1.0.0) · 统一弹窗、Toast 与 站内 PDF 批注/9档自动滚动/右侧草稿分屏播放器 */
 import { esc } from "./utils.js";
 import { idbGet, idbPut, lsGet, lsSet } from "./storage.js";
 import { manualTranslate } from "./translate.js";
@@ -29,7 +29,7 @@ export function openModal({ title = "", bodyHtml = "", footerHtml = "", wide = f
     </div>
   `;
   const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
-  const onKey = e => { if (e.key === "Escape") close(); };
+  const onKey = e => { if (e.key === "Escape" && !wrap.nextElementSibling) close(); };
   wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("[data-close-modal]")) close(); });
   document.addEventListener("keydown", onKey);
   root.appendChild(wrap);
@@ -254,8 +254,8 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
     document.removeEventListener("keydown", onKey);
   };
   const onKey = e => {
-    if (e.key === "Escape") close();
-    else if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/i.test(e.target?.tagName || "")) {
+    if (e.key === "Escape" && !ov.nextElementSibling) close();
+    else if (e.code === "Space" && !ov.nextElementSibling && !/INPUT|TEXTAREA|SELECT/i.test(e.target?.tagName || "")) {
       e.preventDefault();
       toggleScroll();
     }

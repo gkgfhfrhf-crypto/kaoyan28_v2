@@ -1,4 +1,4 @@
-// app/core/effects.js — Native 2.0 Stardust Particle Hourglass, Topbar & Global Background Particles, Fullscreen Countdown Overlays
+// app/core/effects.js — v1.0.0 Stardust Particle Hourglass, Topbar & Global Background Particles, Fullscreen Countdown Overlays
 
 const START_MS = new Date("2026-11-23T00:00:00").getTime();
 const TARGET_MS = new Date("2027-12-18T08:30:00").getTime();

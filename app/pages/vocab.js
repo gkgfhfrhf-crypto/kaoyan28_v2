@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 6026 单词中心（竖排各词性首义高亮 + ★标星 + ←上一个 + 听写 + 站内9档滚动PDF） */
+/* 28考研全周期打卡 (v1.0.0) · 6026 单词中心（竖排各词性首义高亮 + ★标星 + 快捷键 + 盲听拼写 + 站内9档滚动PDF） */
 import { ensureVocabData } from "../core/data-loader.js";
 import { getDailyVocabPlan, lsGet, lsSet, store, VOCAB_MARKS_KEY, VOCAB_SRS_KEY } from "../core/storage.js";
 import { openPdfReader, showToast } from "../core/modal.js";
@@ -255,12 +255,12 @@ export async function renderVocabPage(host) {
   host.querySelectorAll("[data-vmode]").forEach(b => b.addEventListener("click", () => { vState.mode = b.dataset.vmode; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
   host.querySelector("#btnResetSessionQueue")?.addEventListener("click", () => { vState.sessionSkipped.clear(); vState.sessionRetry = []; rerender(); });
   host.querySelector("#btnOpenDayPdf")?.addEventListener("click", () => openPdfReader({ src: plan.pdfUrl, title: `Day ${plan.dayNo}（单元 ${plan.start + 1}–${plan.end}）重点单词 PDF`, pdfKey: "vocab_day_" + plan.dayNo }));
-  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./vocab-pdf-v7/all.pdf?v=217", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
+  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./vocab-pdf-v7/all.pdf?v=1.0.0", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
   host.querySelector("#btnTogglePdfDir")?.addEventListener("click", () => host.querySelector("#vocabPdfDir")?.classList.toggle("hidden"));
   host.querySelectorAll("[data-day-pdf]").forEach(b => b.addEventListener("click", () => {
     const dNo = Number(b.dataset.dayPdf);
     const uStart = (dNo - 1) * 4 + 1;
-    openPdfReader({ src: `./vocab-pdf-v7/day-${dNo}.pdf?v=217`, title: `Day ${dNo}（单元 ${uStart}–${uStart + 3}）重点单词 PDF`, pdfKey: "vocab_day_" + dNo });
+    openPdfReader({ src: `./vocab-pdf-v7/day-${dNo}.pdf?v=1.0.0`, title: `Day ${dNo}（单元 ${uStart}–${uStart + 3}）重点单词 PDF`, pdfKey: "vocab_day_" + dNo });
   }));
   host.querySelectorAll("[data-speak]").forEach(b => b.addEventListener("click", () => speakWord(b.dataset.speak)));
   host.querySelector("#btnVocabFlip")?.addEventListener("click", () => { vState.reveal = !vState.reveal; rerender(); });

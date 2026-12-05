@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 专注计时器（原版3小时切换 + 原版任务专注页 + 自定义时长/白噪音轻铃/考场节奏条/考后登分入库） */
+/* 28考研全周期打卡 (v1.0.0) · 专注计时器（原版3小时切换 + 原版任务专注页 + 自定义时长/白噪音轻铃/考场节奏条/考后登分入库） */
 import { BIOCLOCK_SLOTS, TIMER_PRESETS, timerEngine } from "../core/timer.js";
 import { createHourglass, openTimerFullscreen, setHourglassState } from "../core/effects.js";
 import { getAmbienceState, playExamBell, setAmbienceMode, setAmbienceVolume } from "../core/audio.js";
@@ -193,7 +193,7 @@ function renderFocusView(host, navigate) {
       </div>
 
       <div class="timer-split-grid">
-        <!-- 左侧：原版暖金任务专注卡 (v167) -->
+        <!-- 左侧：原版暖金任务专注卡 -->
         <div class="focus-card">
           <div class="focus-card-hd">
             <div style="min-width:0">

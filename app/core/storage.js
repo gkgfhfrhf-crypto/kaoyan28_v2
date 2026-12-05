@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 统一状态中心（100% 兼容原有 kaoyan28_tracker_v1 与所有学习进度） */
+/* 28考研全周期打卡 (v1.0.0) · 统一状态中心（内置计划 / AI重排覆盖 / 双向改期联动 / 本地持久化） */
 import { todayIso } from "./utils.js";
 
 export const STORAGE_KEY = "kaoyan28_tracker_v1";
@@ -11,21 +11,9 @@ export const RESCHED_KEY = "kaoyan28_v152_rescheduled";
 export const UNSEALED_KEY = "kaoyan28_v152_unsealed";
 export const RETEST_GATE_KEY = "kaoyan28_retest_gate_v94";
 export const RETEST_STATE_KEY = "kaoyan28_retest_v68";
+export const PLAN_OVERRIDE_KEY = "kaoyan28_plan_override_v1";
 
 const DEFAULT_TARGETS = { math: 125, signal: 130, english: 75, politics: 75 };
-
-export const SCHEDULE_DAYS = Array.isArray(window.SCHEDULE_DATA) ? window.SCHEDULE_DATA : [];
-export const SCHEDULE_MAP = Object.create(null);
-for (const d of SCHEDULE_DAYS) SCHEDULE_MAP[d.date] = d;
-
-// 每日四单元 6026 词库排期（与 1.x 完全一致，自 2026-12-02 起 40 天一轮 160 单元）
-const VOCAB_FIRST_DAY = Date.UTC(2026, 11, 2);
-export function getDailyVocabPlan(date) {
-  const day = (Date.parse(date + "T00:00:00Z") - VOCAB_FIRST_DAY) / 86400000;
-  if (!Number.isInteger(day) || day < 0) return null;
-  const start = (day % 40) * 4;
-  return { start, end: start + 4, dayNo: (day % 40) + 1, round: Math.floor(day / 40) + 1, pdfUrl: `./vocab-pdf-v7/day-${(day % 40) + 1}.pdf?v=217` };
-}
 
 export function lsGet(key, fallback) {
   try {
@@ -43,6 +31,59 @@ export function lsSet(key, val) {
   } catch (_) {
     return false;
   }
+}
+
+export const SCHEDULE_DAYS = [];
+export const SCHEDULE_MAP = Object.create(null);
+
+export function rebuildScheduleIndex() {
+  const override = lsGet(PLAN_OVERRIDE_KEY, null);
+  const src = Array.isArray(override) && override.length > 0
+    ? override
+    : (Array.isArray(window.SCHEDULE_DATA) ? window.SCHEDULE_DATA : []);
+  SCHEDULE_DAYS.length = 0;
+  for (const k of Object.keys(SCHEDULE_MAP)) delete SCHEDULE_MAP[k];
+  for (const d of src) {
+    if (!d || !d.date) continue;
+    SCHEDULE_DAYS.push(d);
+    SCHEDULE_MAP[d.date] = d;
+  }
+}
+rebuildScheduleIndex();
+
+export function hasCustomPlanOverride() {
+  const ov = lsGet(PLAN_OVERRIDE_KEY, null);
+  return Array.isArray(ov) && ov.length > 0;
+}
+
+export function applyPlanOverride(days) {
+  if (!Array.isArray(days) || !days.length || !days[0]?.date || !Array.isArray(days[0]?.tasks)) {
+    throw new Error("计划文件格式无效：需为包含 date 与 tasks 数组的 JSON 列表");
+  }
+  lsSet(PLAN_OVERRIDE_KEY, days);
+  rebuildScheduleIndex();
+  store.emit();
+}
+
+export function resetPlanOverride() {
+  try { localStorage.removeItem(PLAN_OVERRIDE_KEY); } catch (_) {}
+  rebuildScheduleIndex();
+  store.emit();
+}
+
+// 每日四单元 6026 词库排期（自 2026-12-02 起 40 天一轮 160 单元循环）
+const VOCAB_FIRST_DAY = Date.UTC(2026, 11, 2);
+export function getDailyVocabPlan(date) {
+  const day = (Date.parse(date + "T00:00:00Z") - VOCAB_FIRST_DAY) / 86400000;
+  if (!Number.isInteger(day) || day < 0) return null;
+  const start = (day % 40) * 4;
+  return {
+    start,
+    end: start + 4,
+    dayNo: (day % 40) + 1,
+    round: Math.floor(day / 40) + 1,
+    pdfUrl: `./vocab-pdf-v7/day-${(day % 40) + 1}.pdf?v=1.0.0`
+  };
 }
 
 function clampInitialDate() {
@@ -63,7 +104,6 @@ function loadState() {
     customTasks: s.customTasks && typeof s.customTasks === "object" ? s.customTasks : {},
     skippedTasks: s.skippedTasks && typeof s.skippedTasks === "object" ? s.skippedTasks : {},
     swappedTasks: s.swappedTasks && typeof s.swappedTasks === "object" ? s.swappedTasks : {},
-    restDays: s.restDays && typeof s.restDays === "object" ? s.restDays : {},
     quickNotes: s.quickNotes && typeof s.quickNotes === "object" ? s.quickNotes : {},
     updatedAt: s.updatedAt || new Date().toISOString()
   };
@@ -74,6 +114,11 @@ export const store = {
   listeners: new Set(),
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   emit() { for (const fn of this.listeners) try { fn(this.state); } catch (_) {} },
+  reloadFromStorage() {
+    this.state = loadState();
+    rebuildScheduleIndex();
+    this.emit();
+  },
   save(silentSync = false) {
     this.state.updatedAt = new Date().toISOString();
     lsSet(STORAGE_KEY, this.state);
@@ -99,18 +144,28 @@ export const store = {
   }
 };
 
-// 获取某天的有效任务列表（合并原排期 + 临时换任务 + 顺延任务 - 已跳过任务）
+// 获取某天的有效任务列表（合并原排期 + 考卷改期实时同步 + 临时换任务 + 顺延任务 - 已跳过任务）
 export function getEffectiveTasks(date) {
   const baseDay = SCHEDULE_MAP[date];
   const baseTasks = baseDay ? baseDay.tasks : [];
   const skipped = new Set(store.state.skippedTasks[date] || []);
   const swaps = store.state.swappedTasks[date] || {};
   const custom = store.state.customTasks[date] || [];
+  const reschedMap = lsGet(RESCHED_KEY, {});
   const plan = getDailyVocabPlan(date);
 
   const list = [];
   for (const t of baseTasks) {
     if (skipped.has(t.id)) continue;
+    if (t.is_exam) {
+      const origKey = t.vault_orig_key || `${date}__${t.id}`;
+      const rs = reschedMap[origKey];
+      if (rs && rs.date && rs.date !== date) continue;
+      if (rs && rs.date === date && rs.timeRange) {
+        list.push(Object.assign({}, t, { time_range: rs.timeRange, _rescheduled: true }));
+        continue;
+      }
+    }
     if (swaps[t.id]) {
       list.push(Object.assign({}, t, swaps[t.id], { _swappedFrom: t.title, _origTask: t }));
       continue;
@@ -123,12 +178,36 @@ export function getEffectiveTasks(date) {
     }
     list.push(copy);
   }
+  // 将改期到当前日期的考卷实时并入当日任务时间轴
+  for (const [origKey, rs] of Object.entries(reschedMap || {})) {
+    if (!rs || rs.date !== date) continue;
+    const already = list.some(t => t.is_exam && (t.vault_orig_key || `${date}__${t.id}`) === origKey);
+    if (already) continue;
+    let srcTask = null;
+    for (const d of SCHEDULE_DAYS) {
+      const hit = d.tasks.find(x => x.is_exam && (x.vault_orig_key || `${d.date}__${x.id}`) === origKey);
+      if (hit) { srcTask = hit; break; }
+    }
+    if (!srcTask && Array.isArray(window.__V157_EXT_EXAMS__)) {
+      const hit = window.__V157_EXT_EXAMS__.find(x => `${x.date}__${x.task.id}` === origKey);
+      if (hit) srcTask = hit.task;
+    }
+    if (srcTask) {
+      list.push(Object.assign({}, srcTask, {
+        time_range: rs.timeRange || srcTask.time_range || "08:30-11:30",
+        vault_orig_key: origKey,
+        _rescheduled: true
+      }));
+    }
+  }
   for (const ct of custom) list.push(Object.assign({ _isCustom: true }, ct));
   return list;
 }
 
 export function computeOverviewStats() {
   let partialDays = 0;
+  let streak = 0;
+  let curStreak = 0;
   const subDays = { math: 0, signal: 0, english: 0, politics: 0 };
   const subTotal = { math: 0, signal: 0, english: 0, politics: 0 };
   for (const d of SCHEDULE_DAYS) {
@@ -142,9 +221,15 @@ export function computeOverviewStats() {
       }
     }
     if (ck.vocab6026?.done) anyDone = true;
-    if (anyDone) partialDays++;
+    if (anyDone) {
+      partialDays++;
+      curStreak++;
+      if (curStreak > streak) streak = curStreak;
+    } else {
+      curStreak = 0;
+    }
   }
-  return { partialDays, totalDays: SCHEDULE_DAYS.length, subDays, subTotal };
+  return { partialDays, maxStreak: streak, totalDays: SCHEDULE_DAYS.length, subDays, subTotal };
 }
 
 /* ==================== 统一 IndexedDB：自由练习库 + PDF手写批注 + 阅读页码 ==================== */

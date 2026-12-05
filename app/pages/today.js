@@ -1,4 +1,4 @@
-/* 28考研打卡 2.0 · 今日打卡主页（方案3：左任务时间轴 + 右[迷你月历 / 关键里程碑 / 学习PDF书架]） */
+/* 28考研全周期打卡 (v1.0.0) · 今日打卡主页（左任务时间轴 + 休整日/顺延助手 + PDF书架 + 右迷你月历与里程碑） */
 import { addDays, daysUntil, esc, EXAM_DATE, SUBJECT_META, todayIso } from "../core/utils.js";
 import { computeOverviewStats, getDailyVocabPlan, getEffectiveTasks, SCHEDULE_DAYS, SCHEDULE_MAP, store } from "../core/storage.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
@@ -192,7 +192,7 @@ export async function renderTodayPage(host, navigate) {
     </div>
 
     ${vocabPlan ? `
-    <!-- 今日四单元快捷条（保留原功能，颜色与尺寸匹配 2.0 暖纸柔和风格） -->
+    <!-- 今日四单元快捷条（保留原功能，颜色与尺寸暖纸柔和风格） -->
     <div class="today-vocab-strip">
       <div class="today-vocab-left">
         <span class="today-vocab-title">今日四单元</span>
