@@ -264,16 +264,16 @@ html.dark .mode-btn.is-active {
 .dropdown-menu button:hover { background: var(--bg-subtle); color: var(--brand); }
 .dropdown-divider { height: 1px; background: var(--border); margin: 5px 4px; }
 
-/* Workspace */
+/* Workspace（全宽铺满，左侧导航紧贴最左侧，主内容利用 100% 屏幕宽度） */
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
-  gap: 18px;
-  max-width: 1580px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 16px;
+  max-width: none;
   width: 100%;
-  margin: 0 auto;
-  padding: 16px 18px 36px;
+  margin: 0;
+  padding: 14px 16px 36px 10px;
 }
 
 /* 方案 3：今日打卡主页左 2 : 右 1 黄金双栏 */
