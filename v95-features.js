@@ -231,12 +231,29 @@
     ov.className = "fixed inset-0 flex items-center justify-center p-2 sm:p-4";
     ov.style.cssText = "z-index:9995;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)";
     var sep = url.indexOf("?") >= 0 ? "&" : "?";
-    var src = url + sep + "v=216";
+    var src = url + sep + "v=217";
+    var savedSpd = Number(lsGet("kaoyan28_pdf_scroll_speed", 1) || 1);
+    var SPEED_OPTS = [
+      { v: 0.1,  label: "0.1x 超慢细读", px: 5 },
+      { v: 0.25, label: "0.25x 极慢精读", px: 12 },
+      { v: 0.5,  label: "0.5x 慢速",     px: 24 },
+      { v: 0.75, label: "0.75x 稍慢",    px: 36 },
+      { v: 1,    label: "1.0x 标准",     px: 52 },
+      { v: 1.5,  label: "1.5x 稍快",     px: 78 },
+      { v: 2,    label: "2.0x 快速",     px: 110 },
+      { v: 3,    label: "3.0x 极速刷词", px: 165 },
+      { v: 4,    label: "4.0x 闪电过词", px: 230 }
+    ];
+    var spdOptsHtml = SPEED_OPTS.map(function (o) {
+      return '<option value="' + o.v + '"' + (o.v === savedSpd ? " selected" : "") + '>' + o.label + '</option>';
+    }).join("");
     ov.innerHTML =
       '<div style="width:min(1060px,96vw);height:min(92dvh,92vh);background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1.5px solid #cbd5e1">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;flex-shrink:0">' +
-          '<div style="font-size:13.5px;font-weight:800;color:#9a3412;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ' + esc(title || "单词 PDF 预览") + ' <span id="v216PdfMeta" style="font-weight:500;font-size:11.5px;color:#b45309;margin-left:6px">加载中…</span></div>' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;flex-shrink:0">' +
+          '<div style="font-size:13.5px;font-weight:800;color:#9a3412;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:140px">📄 ' + esc(title || "单词 PDF 预览") + ' <span id="v216PdfMeta" style="font-weight:500;font-size:11.5px;color:#b45309;margin-left:6px">加载中…</span></div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-shrink:0">' +
+            '<button type="button" id="v217PdfPlayBtn" style="padding:5px 11px;border-radius:8px;border:1px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:12px;font-weight:800;cursor:pointer">▶ 滚动播放</button>' +
+            '<select id="v217PdfSpeedSel" aria-label="滚动速度" style="padding:4px 8px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-size:12px;font-weight:700;cursor:pointer">' + spdOptsHtml + '</select>' +
             '<a href="' + esc(src) + '" download style="padding:5px 10px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-size:12px;font-weight:700;text-decoration:none">⬇ 下载</a>' +
             '<a href="' + esc(src) + '" target="_blank" rel="noopener" style="padding:5px 10px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-size:12px;font-weight:700;text-decoration:none">↗ 新标签</a>' +
             '<button type="button" id="v216PdfClose" style="padding:5px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:12px;font-weight:700;cursor:pointer">✕ 关闭</button>' +
@@ -246,15 +263,89 @@
       '</div>';
     document.body.appendChild(ov);
     var closed = false;
-    var closeFn = function () { closed = true; ov.remove(); document.removeEventListener("keydown", onEsc); };
-    var onEsc = function (ev) { if (ev.key === "Escape") closeFn(); };
-    document.addEventListener("keydown", onEsc);
+    var scrolling = false;
+    var scrollRaf = 0;
+    var lastTs = 0;
+    var subPx = 0;
+    var bodyEl = document.getElementById("v216PdfBody");
+    var metaEl = document.getElementById("v216PdfMeta");
+    var playBtn = document.getElementById("v217PdfPlayBtn");
+    var spdSel = document.getElementById("v217PdfSpeedSel");
+
+    function getPxPerSec() {
+      var val = spdSel ? Number(spdSel.value) : 1;
+      var found = SPEED_OPTS.find(function (o) { return o.v === val; });
+      return found ? found.px : 52;
+    }
+    function syncPlayBtn() {
+      if (!playBtn) return;
+      if (scrolling) {
+        playBtn.textContent = "⏸ 暂停滚动";
+        playBtn.style.background = "#ea580c";
+        playBtn.style.color = "#fff";
+        playBtn.style.borderColor = "#ea580c";
+      } else {
+        playBtn.textContent = "▶ 滚动播放";
+        playBtn.style.background = "#fef3c7";
+        playBtn.style.color = "#92400e";
+        playBtn.style.borderColor = "#f59e0b";
+      }
+    }
+    function stopScroll() {
+      scrolling = false;
+      if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
+      syncPlayBtn();
+    }
+    function stepScroll(ts) {
+      if (!scrolling || closed || !bodyEl) return;
+      if (!lastTs) lastTs = ts;
+      var dt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+      subPx += getPxPerSec() * dt;
+      if (subPx >= 1) {
+        var move = Math.floor(subPx);
+        subPx -= move;
+        var maxTop = bodyEl.scrollHeight - bodyEl.clientHeight;
+        if (maxTop <= 0 || bodyEl.scrollTop >= maxTop - 1) {
+          stopScroll();
+          toast("已滚动到 PDF 底部");
+          return;
+        }
+        bodyEl.scrollTop += move;
+      }
+      scrollRaf = requestAnimationFrame(stepScroll);
+    }
+    function toggleScroll() {
+      if (scrolling) { stopScroll(); return; }
+      if (bodyEl && bodyEl.scrollTop >= bodyEl.scrollHeight - bodyEl.clientHeight - 2) {
+        bodyEl.scrollTop = 0;
+      }
+      scrolling = true;
+      lastTs = 0;
+      subPx = 0;
+      syncPlayBtn();
+      scrollRaf = requestAnimationFrame(stepScroll);
+    }
+    if (playBtn) playBtn.onclick = toggleScroll;
+    if (spdSel) spdSel.onchange = function () { lsSet("kaoyan28_pdf_scroll_speed", Number(spdSel.value) || 1); };
+    // Pause gently when user manually drags/wheels on tablet or desktop
+    if (bodyEl) {
+      bodyEl.addEventListener("wheel", function () { if (scrolling) stopScroll(); }, { passive: true });
+      bodyEl.addEventListener("touchstart", function () { if (scrolling) stopScroll(); }, { passive: true });
+    }
+
+    var closeFn = function () { closed = true; stopScroll(); ov.remove(); document.removeEventListener("keydown", onKey); };
+    var onKey = function (ev) {
+      if (ev.key === "Escape") closeFn();
+      else if (ev.code === "Space" && !/INPUT|TEXTAREA|SELECT/i.test((ev.target && ev.target.tagName) || "")) {
+        ev.preventDefault();
+        toggleScroll();
+      }
+    };
+    document.addEventListener("keydown", onKey);
     ov.addEventListener("click", function (ev) { if (ev.target === ov) closeFn(); });
     var cb = document.getElementById("v216PdfClose");
     if (cb) cb.onclick = closeFn;
-
-    var bodyEl = document.getElementById("v216PdfBody");
-    var metaEl = document.getElementById("v216PdfMeta");
     if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") {
       try {
         if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
@@ -352,23 +443,51 @@
     renderHub();
   }
 
+  function normalizePosGroup(seg) {
+    var m = String(seg || "").trim().match(/^(vt|vi|adj|adv|ad|prep|conj|pron|num|art|aux|int|n|v|a)\./i);
+    if (!m) return "";
+    var p = m[1].toLowerCase();
+    if (p === "vt" || p === "vi" || p === "v") return "v";
+    if (p === "a" || p === "adj") return "adj";
+    if (p === "ad" || p === "adv") return "adv";
+    return p;
+  }
+
   function formatVocabMeaning(word, meaningStr) {
     var raw = String(meaningStr || "").trim();
     if (!raw) return "";
     var marks = getMeaningMarks();
     var userSet = new Set(Array.isArray(marks[word]) ? marks[word] : []);
-    // Split by Chinese/English semicolon while keeping pos tags clearly highlighted
+    // Split by semicolon and group into vertical lines: start a new line whenever a segment begins with a POS tag
     var parts = raw.split(/[；;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (!parts.length) return esc(raw);
-    return parts.map(function (seg, idx) {
+    var seenPos = {};
+    var lines = [];
+    parts.forEach(function (seg, idx) {
+      var posGrp = normalizePosGroup(seg);
       var isUser = userSet.has(idx);
-      var isAutoKey = (idx === 0);
-      var segHtml = esc(seg).replace(/\b(vt|vi|adj|adv|prep|conj|pron|num|art|aux|int|n|v|a)\./gi,
+      var isAutoKey = false;
+      if (idx === 0) {
+        isAutoKey = true;
+        if (posGrp) seenPos[posGrp] = true;
+      } else if (posGrp && !seenPos[posGrp]) {
+        isAutoKey = true;
+        seenPos[posGrp] = true;
+      }
+      var segHtml = esc(seg).replace(/\b(vt|vi|adj|adv|ad|prep|conj|pron|num|art|aux|int|n|v|a)\./gi,
         '<span class="v95-pos-tag">$1.</span>');
       var cls = "v95-sense-chip" + (isUser ? " is-user-mark" : (isAutoKey ? " is-key-sense" : ""));
       var star = isUser ? "★ " : "";
-      return '<span class="' + cls + '" data-v95-mmark="' + esc(word) + '::' + idx + '" title="点击标记/取消重点释义">' + star + segHtml + '</span>';
-    }).join('<span class="v95-sense-sep">；</span>');
+      var chipHtml = '<span class="' + cls + '" data-v95-mmark="' + esc(word) + '::' + idx + '" title="点击标记/取消重点释义">' + star + segHtml + '</span>';
+      if (idx === 0 || posGrp) {
+        lines.push([chipHtml]);
+      } else {
+        lines[lines.length - 1].push(chipHtml);
+      }
+    });
+    return '<div class="v95-sense-list">' + lines.map(function (row) {
+      return '<div class="v95-sense-row">' + row.join('<span class="v95-sense-sep">；</span>') + '</div>';
+    }).join("") + '</div>';
   }
 
   function renderVocab() {
@@ -481,7 +600,7 @@
         html += '<div style="font-size:30px;font-weight:800;color:#0f172a;letter-spacing:.3px">' + esc(cur[0]) + '</div>';
         html += '<div style="font-size:14px;color:#64748b;margin:4px 0 10px">' + esc(cur[1]) + ' <button class="v95-btn" data-v95-speak="' + esc(cur[0]) + '">🔊 朗读</button> <button class="v95-btn" data-v95-shadow="' + esc(cur[0]) + '">🔁 跟读×2</button></div>';
         if (state.vocabReveal || isDict || isBack) {
-          html += '<div style="font-size:15px;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:10px auto;max-width:560px;line-height:1.9">' + formatVocabMeaning(cur[0], cur[2]) + '<div style="font-size:11px;color:#94a3b8;margin-top:6px">💡 核心义项已自动高亮；点击任意释义可手动标星重点（自动保存）</div></div>';
+          html += '<div style="font-size:15px;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;margin:10px auto;max-width:560px;text-align:left;line-height:1.8">' + formatVocabMeaning(cur[0], cur[2]) + '<div style="font-size:11px;color:#94a3b8;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;text-align:center">💡 每个词性第一核心义已自动高亮；点击任意释义可手动标星重点</div></div>';
         } else {
           html += '<button class="v95-btn pri" data-v95="vreveal">显示中文释义</button>';
         }
