@@ -345,7 +345,7 @@ html.dark .mode-btn.is-active {
 .nav-item.is-active, .nav-sub.is-active {
   background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 800;
+  font-weight: 700;
 }
 /* 柔浅多色导航区分（告别全蓝、无刺眼大红，相邻色相拉开） */
 .nav-item[data-route="today"].is-active { background: #fef3c7; color: #92400e; }
@@ -415,7 +415,7 @@ html.dark .mode-btn.is-active {
   box-shadow: var(--shadow-sm);
 }
 .side-cal-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.side-cal-title { font-size: 13px; font-weight: 800; color: var(--text-warm); }
+.side-cal-title { font-size: 14px; font-weight: 650; color: var(--text-warm); }
 .side-cal-wk {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -438,9 +438,65 @@ html.dark .mode-btn.is-active {
   gap: 2px;
 }
 .side-cal-cell:hover { background: var(--bg-subtle); }
-.side-cal-cell.is-selected { background: var(--brand); color: #fff; }
-.side-cal-cell.is-today { outline: 1.5px solid var(--brand); }
-.side-cal-dots { display: flex; gap: 2px; height: 4px; }
+.side-cal-cell.is-selected {
+  background: var(--brand-soft);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.side-cal-cell.is-today { outline: 1px dashed var(--brand); outline-offset: -2px; }
+.side-cal-cell.is-selected.is-today { outline-offset: -4px; }
+.side-cal-cell:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.side-cal-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 3px;
+  min-height: 10px;
+  max-width: 31px;
+}
+.cal-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+.cal-mark.math { color: var(--math); border-radius: 1px; }
+.cal-mark.signal { color: var(--signal); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.cal-mark.english { color: var(--english); border-radius: 50%; }
+.cal-mark.politics { color: var(--politics); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.cal-mark.formal {
+  color: #374151;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+}
+.cal-mark.done {
+  color: #047857;
+  width: 8px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  background: none;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.cal-mark.plan {
+  color: #475569;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+}
+html.dark .cal-mark.math { color: #93c5fd; }
+html.dark .cal-mark.signal { color: #67e8f9; }
+html.dark .cal-mark.english { color: #fbbf24; }
+html.dark .cal-mark.politics { color: #c4b5fd; }
+html.dark .cal-mark.formal { color: #e2e8f0; }
+html.dark .cal-mark.done { color: #6ee7b7; }
+html.dark .cal-mark.plan { color: #cbd5e1; }
+@media (forced-colors: active) {
+  .cal-mark { forced-color-adjust: none; color: CanvasText !important; }
+}
 .dot { width: 4px; height: 4px; border-radius: 50%; display: inline-block; }
 .dot.math { background: var(--math); }
 .dot.signal { background: var(--signal); }
@@ -449,8 +505,10 @@ html.dark .mode-btn.is-active {
 .side-cal-legend {
   display: flex;
   justify-content: space-between;
-  font-size: 10.5px;
-  color: var(--text-muted);
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--text-main);
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px dashed var(--border);
@@ -533,3 +591,114 @@ html.dark .mode-btn.is-active {
   }
   body:has(#miniTimerPill:not(.hidden)) .sidebar { top: 82px; }
 }
+
+
+/* The date picker and cycle overview share the application's warm sky and particle switch. */
+.plan-cal-launch { gap: 9px; }
+.side-cal-expand { width: 100%; margin-top: 9px; }
+.modal-box.plan-cal-dialog.wide { width: min(1160px, 100%); }
+.plan-cal-dialog .modal-bd {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 83% 10%, rgba(89, 188, 224, .24), transparent 48%),
+    radial-gradient(ellipse at 5% 0%, rgba(250, 186, 93, .32), transparent 47%),
+    var(--bg-page);
+}
+html.dark .plan-cal-dialog .modal-bd {
+  background:
+    radial-gradient(ellipse at 78% 5%, rgba(37, 99, 235, .32), transparent 52%),
+    radial-gradient(ellipse at 9% 0%, rgba(179, 96, 38, .23), transparent 48%),
+    var(--bg-page);
+}
+.plan-cal-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.plan-cal-sky::before, .plan-cal-sky::after {
+  position: absolute;
+  inset: -38px;
+  content: "";
+  opacity: .45;
+  background-image:
+    radial-gradient(circle at 19px 23px, #dc9131 1px, transparent 2px),
+    radial-gradient(circle at 61px 57px, #0ea5c9 1px, transparent 2px),
+    radial-gradient(circle at 97px 9px, #a88ad6 1px, transparent 2px);
+  background-size: 122px 86px;
+  animation: plan-cal-drift 25s ease-in-out infinite alternate;
+}
+.plan-cal-sky::after {
+  background-size: 181px 127px;
+  opacity: .29;
+  animation: plan-cal-drift 38s ease-in-out infinite alternate-reverse;
+}
+@keyframes plan-cal-drift { to { transform: translate(25px, 14px); } }
+html.particles-off .plan-cal-sky { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-cal-sky::before, .plan-cal-sky::after { animation: none; }
+}
+.plan-cal-toolbar, .plan-cal-month-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.plan-cal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(245px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.plan-cal-body.is-overview { grid-template-columns: minmax(0, 2.2fr) minmax(235px, 1fr); }
+.plan-cal-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-cal-month, .plan-cal-preview {
+  min-width: 0;
+  background: var(--bg-surface-glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 14px;
+}
+.plan-cal-preview { position: sticky; top: 2px; }
+.plan-cal-preview h4 { margin: 0; font-size: 18px; }
+.plan-cal-preview h4 span, .plan-cal-preview p, .plan-cal-preview li span { color: var(--text-muted); font-size: 12px; }
+.plan-cal-preview p { margin: 4px 0 8px; }
+.plan-cal-preview .plan-cal-milestone { color: var(--text-warm); font-weight: 650; }
+.plan-cal-preview ul { list-style: none; padding: 0; margin: 0 0 12px; }
+.plan-cal-preview li { display: grid; gap: 2px; border-top: 1px solid var(--border); padding: 8px 0; }
+.plan-cal-preview li strong { font-size: 13px; font-weight: 650; }
+.plan-cal-month-nav strong { font-size: 16px; color: var(--text-warm); }
+.plan-cal-month-link {
+  padding: 3px 6px;
+  margin: 0 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-warm);
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.plan-cal-month-link:hover, .plan-cal-month-link:focus-visible { background: var(--bg-subtle); }
+.plan-cal-month .side-cal-cell, .plan-cal-outside { min-height: 43px; font-size: 14px; }
+.plan-cal-month .is-selected { background: var(--brand-soft); }
+.plan-cal-outside { color: var(--text-muted); opacity: .5; text-align: center; padding-top: 4px; }
+.plan-cal-months .side-cal-cell, .plan-cal-months .plan-cal-outside { min-height: 34px; font-size: 11px; }
+.plan-cal-months .plan-cal-month { padding: 9px; }
+.plan-cal-body .side-cal-legend { padding: 8px 10px; }
+@media (max-width: 820px) {
+  .plan-cal-body, .plan-cal-body.is-overview { grid-template-columns: minmax(0, 1.7fr) minmax(205px, 1fr); gap: 10px; }
+  .plan-cal-months { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .plan-cal-body, .plan-cal-body.is-overview { grid-template-columns: minmax(0, 1fr); }
+  .plan-cal-body.is-overview .plan-cal-preview { grid-row: 1; }
+  .plan-cal-preview { position: static; }
+  .plan-cal-month, .plan-cal-preview { padding: 10px; }
+}
+

@@ -226,6 +226,7 @@ export async function renderSubjectPage(host, subId, navigate) {
       const todayStr = todayIso();
       let cells = "";
       for (let i = 0; i < firstDow; i++) cells += `<div></div>`;
+      const examMark = subId;
       let monthPlanDays = 0;
       let monthExamDays = 0;
       let monthDoneDays = 0;
@@ -241,13 +242,14 @@ export async function renderSubjectPage(host, subId, navigate) {
         if (allDone) monthDoneDays++;
 
         const titleTip = hasPlan ? items.map(x => `${x.task.time_range ? x.task.time_range + " " : ""}${x.task.title}`).join(" | ") : "当日无本学科排期";
+        const calLabel = [iso, hasPlan && "有安排", hasExam && "考卷日", allDone && "已完成"].filter(Boolean).join("，");
         cells += `
-          <button type="button" class="side-cal-cell ${hasPlan ? `has-plan sub-${subId}` : ""} ${ui.pickDate === iso ? "is-selected" : ""} ${iso === todayStr ? "is-today" : ""}" data-sub-cal="${iso}" title="${esc(titleTip)}">
+          <button type="button" class="side-cal-cell ${hasPlan ? `has-plan sub-${subId}` : ""} ${ui.pickDate === iso ? "is-selected" : ""} ${iso === todayStr ? "is-today" : ""}" data-sub-cal="${iso}" aria-label="${calLabel}" aria-pressed="${ui.pickDate === iso}"${iso === todayStr ? ' aria-current="date"' : ""} title="${esc(titleTip)}">
             <span>${d}</span>
-            <span class="side-cal-dots">
-              ${hasPlan ? `<i class="dot plan-${subId}"></i>` : ""}
-              ${hasExam ? `<i class="dot exam"></i>` : ""}
-              ${allDone ? `<i class="dot done"></i>` : ""}
+            <span class="side-cal-dots" aria-hidden="true">
+              ${hasPlan ? `<i class="cal-mark plan" aria-hidden="true"></i>` : ""}
+              ${hasExam ? `<i class="cal-mark ${examMark}" aria-hidden="true"></i>` : ""}
+              ${allDone ? `<i class="cal-mark done" aria-hidden="true"></i>` : ""}
             </span>
           </button>
         `;
@@ -265,9 +267,9 @@ export async function renderSubjectPage(host, subId, navigate) {
         <div class="side-cal-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="side-cal-grid">${cells}</div>
         <div class="side-cal-legend">
-          <span><i class="dot plan-${subId}"></i>有课/安排</span>
-          <span><i class="dot exam"></i>考卷日</span>
-          <span><i class="dot done"></i>已完成</span>
+          <span><i class="cal-mark plan" aria-hidden="true"></i>有课/安排</span>
+          <span><i class="cal-mark ${examMark}" aria-hidden="true"></i>考卷日</span>
+          <span><i class="cal-mark done" aria-hidden="true"></i>已完成</span>
         </div>
         <div class="sub-cal-stat-row tabular">
           <div class="sub-cal-stat"><b>${monthPlanDays}</b><span>本月安排</span></div>

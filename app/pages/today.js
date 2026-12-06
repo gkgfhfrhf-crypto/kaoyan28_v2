@@ -12,6 +12,7 @@ import {
   saveExamCountdownPref, setHourglassState
 } from "../core/effects.js";
 import { openDailyVocabPdf, openDailyVocabSession } from "./vocab.js";
+import { calendarLegend, calendarWeekdays, openPlanCalendar, renderCalendarCells } from "./plan-calendar.js";
 import { batchImportPracticeFiles, listAllPracticeItems, openPracticeItem, PRACTICE_CATS } from "./practice.js";
 
 let miniCalYear = null;
@@ -117,29 +118,8 @@ export async function renderTodayPage(host, navigate) {
   const nextDay = SCHEDULE_MAP[nextDateIso] || null;
   const nextTasks = nextDay ? getEffectiveTasks(nextDateIso) : [];
 
-  // 构建迷你月历格子
-  const firstDow = (new Date(miniCalYear, miniCalMonth - 1, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(miniCalYear, miniCalMonth, 0).getDate();
-  const todayStr = todayIso();
-  let calCells = "";
-  for (let i = 0; i < firstDow; i++) calCells += `<div></div>`;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const iso = `${miniCalYear}-${String(miniCalMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const listed = SCHEDULE_MAP[iso] ? getEffectiveTasks(iso) : [];
-    const hasMathEx = listed.some(t => (t.subKey || t.id) === "math" && t.is_exam);
-    const hasSigEx = listed.some(t => (t.subKey || t.id) === "signal" && t.is_exam);
-    const hasDone = Object.values(store.state.checkins[iso] || {}).some(v => v?.done);
-    calCells += `
-      <button type="button" class="side-cal-cell ${iso === date ? "is-selected" : ""} ${iso === todayStr ? "is-today" : ""}" data-cal-iso="${iso}">
-        <span>${d}</span>
-        <span class="side-cal-dots">
-          ${hasMathEx ? '<i class="dot math"></i>' : ""}
-          ${hasSigEx ? '<i class="dot signal"></i>' : ""}
-          ${hasDone ? '<i class="dot done"></i>' : ""}
-        </span>
-      </button>
-    `;
-  }
+  const miniCalKey = `${miniCalYear}-${String(miniCalMonth).padStart(2, "0")}`;
+  const calCells = renderCalendarCells(miniCalKey, date, { mini: true });
 
   const cdPref = getExamCountdownPref();
 
@@ -161,7 +141,7 @@ export async function renderTodayPage(host, navigate) {
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <button id="btnPrevDay" class="icon-btn" type="button" aria-label="前一天" ${date <= (SCHEDULE_DAYS[0]?.date || "") ? "disabled" : ""}>‹</button>
-          <input id="inpDateJump" type="date" class="input tabular" value="${date}" min="${SCHEDULE_DAYS[0]?.date}" max="${SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1]?.date}" />
+          <button id="btnPlanDate" class="btn tabular plan-cal-launch" type="button" aria-haspopup="dialog">▦ <span>${date.replaceAll("-", "/")}</span></button>
           <button id="btnNextDay" class="icon-btn" type="button" aria-label="后一天" ${date >= (SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1]?.date || "") ? "disabled" : ""}>›</button>
           <button id="btnJumpToday" class="btn sm soft" type="button">回到今天</button>
         </div>
@@ -324,13 +304,10 @@ export async function renderTodayPage(host, navigate) {
             <span class="side-cal-title tabular">${miniCalYear}年${String(miniCalMonth).padStart(2, "0")}月</span>
             <button id="miniCalNext" class="icon-btn sm" type="button">›</button>
           </div>
-          <div class="side-cal-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          ${calendarWeekdays}
           <div class="side-cal-grid">${calCells}</div>
-          <div class="side-cal-legend">
-            <span><i class="dot math"></i>数学卷</span>
-            <span><i class="dot signal"></i>信号卷</span>
-            <span><i class="dot done"></i>已打卡</span>
-          </div>
+          ${calendarLegend}
+          <button id="btnPlanOverview" class="btn sm soft side-cal-expand" type="button" aria-haspopup="dialog">查看全周期 →</button>
         </div>
 
         <div class="card tone-peach" style="padding:12px 14px">
@@ -429,7 +406,18 @@ export async function renderTodayPage(host, navigate) {
   host.querySelector("#btnPrevDay").addEventListener("click", () => { store.setDate(addDays(date, -1)); rerender(); });
   host.querySelector("#btnNextDay").addEventListener("click", () => { store.setDate(addDays(date, 1)); rerender(); });
   host.querySelector("#btnJumpToday").addEventListener("click", () => { store.setDate(SCHEDULE_MAP[todayStr] ? todayStr : SCHEDULE_DAYS[0].date); rerender(); });
-  host.querySelector("#inpDateJump").addEventListener("change", e => { if (SCHEDULE_MAP[e.target.value]) { store.setDate(e.target.value); rerender(); } });
+  const openCalendar = overview => {
+    const initialDate = overview && !date.startsWith(miniCalKey)
+      ? SCHEDULE_DAYS.find(day => day.date.startsWith(miniCalKey))?.date || date
+      : date;
+    openPlanCalendar(initialDate, selected => {
+      store.setDate(selected);
+      rerender();
+      host.querySelector(overview ? "#btnPlanOverview" : "#btnPlanDate")?.focus({ preventScroll: true });
+    }, overview);
+  };
+  host.querySelector("#btnPlanDate").addEventListener("click", () => openCalendar(false));
+  host.querySelector("#btnPlanOverview").addEventListener("click", () => openCalendar(true));
 
   host.querySelector("#miniCalPrev").addEventListener("click", () => { miniCalMonth--; if (miniCalMonth < 1) { miniCalMonth = 12; miniCalYear--; } rerender(); });
   host.querySelector("#miniCalNext").addEventListener("click", () => { miniCalMonth++; if (miniCalMonth > 12) { miniCalMonth = 1; miniCalYear++; } rerender(); });

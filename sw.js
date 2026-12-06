@@ -1,7 +1,7 @@
 /* Offline application shell. Study resources cache only when opened. */
-/* sw-release: 1.0-cet-4 */
+/* sw-release: 1.0-cet-5 */
 importScripts("./app/core/cache-version.js");
-const APP_CACHE = "kaoyan28-app-1.0-cet-4";
+const APP_CACHE = "kaoyan28-app-1.0-cet-5";
 const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
 
 const SHELL = [
@@ -15,7 +15,7 @@ const SHELL = [
   "./app/pages/ai-prompt.js", "./app/pages/calendar.js", "./app/pages/exams.js",
   "./app/pages/notes.js", "./app/pages/plotter.js", "./app/pages/practice.js",
   "./app/pages/resources.js", "./app/pages/retest.js", "./app/pages/subjects.js",
-  "./app/pages/study-guide.js", "./app/pages/timer.js", "./app/pages/today.js", "./app/pages/vocab.js",
+  "./app/pages/plan-calendar.js", "./app/pages/study-guide.js", "./app/pages/timer.js", "./app/pages/today.js", "./app/pages/vocab.js",
   "./assets/data/schedule-data.js", "./assets/data/exam-vault-meta.js",
   "./assets/data/vocabulary.json", "./assets/study/practice-index.json",
   "./assets/vendor/pdf.min.js", "./assets/vendor/pdf.worker.min.js",
