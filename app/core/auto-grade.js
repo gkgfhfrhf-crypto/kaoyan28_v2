@@ -1,5 +1,7 @@
 /* 28考研全周期打卡 · 万能自动打分引擎（支持任意内容：拍照 / 文字作答 / PDF手写合图 + 历史记录） */
 import { lsGet, lsSet } from "./storage.js";
+import { llmAdapter, settingsService } from "./services.js";
+import { ingestImages } from "../domain/paper-image/pipeline.js";
 import { openModal, showToast } from "./modal.js";
 import { downloadText, esc, SUBJECT_META, uid } from "./utils.js";
 
@@ -90,10 +92,14 @@ export function openAutoGradeModal({
   let currentResult = null;
 
   openModal({
-    title: `✨ 万能自动打分 · ${title}`,
+    title: `✨ 溯知 · 随题批阅 · ${title}`,
     wide: true,
     bodyHtml: `
       <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border)">
+          <span class="card-sub">需要逐步细则评分、人工修正、历史档案或离线无 Key 阅卷？</span>
+          <button type="button" class="btn sm pri" id="btnOpenGradingCenterV2">🚀 打开溯知 · 阅卷研习中心</button>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--bg-subtle)">
           <div class="pill-tabs" id="agSubTabs">
             ${Object.values(SUBJECT_META).map(s => `<button type="button" class="pill-tab ${curSub === s.id ? "is-active" : ""}" data-agsub="${s.id}">${s.short}</button>`).join("")}
@@ -191,6 +197,10 @@ export function openAutoGradeModal({
         });
       });
       const imgList = wrap.querySelector("#agImgList");
+      wrap.querySelector("#btnOpenGradingCenterV2")?.addEventListener("click", () => {
+        wrap.querySelector("[data-close-modal]")?.click();
+        setTimeout(() => window.dispatchEvent(new CustomEvent("kaoyan28:open-grading-v2", { detail: { initialTab: "grade" } })), 0);
+      });
       const renderImgs = () => {
         imgList.innerHTML = images.length ? images.map((im, idx) => `
           <div style="position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--border)">
@@ -214,7 +224,10 @@ export function openAutoGradeModal({
         wrap.querySelector("#inpAgMax").value = curMax;
       }));
       wrap.querySelector("#inpAgPhotos").addEventListener("change", async e => {
-        for (const f of Array.from(e.target.files || []).slice(0, 6)) {
+        const picked = Array.from(e.target.files || []).slice(0, 6);
+        const ing = ingestImages(picked.map((f, i) => ({ name: f.name, size: f.size, pageNo: images.length + i + 1 })));
+        if (ing.warnings.length) showToast(ing.warnings[0].message);
+        for (const f of picked) {
           const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
           images.push({ name: f.name, dataUrl });
         }
@@ -225,7 +238,7 @@ export function openAutoGradeModal({
         const apiUrl = wrap.querySelector("#inpAgUrl").value.trim();
         const apiKey = wrap.querySelector("#inpAgKey").value.trim();
         const model = wrap.querySelector("#inpAgModel").value.trim() || "gpt-4o-mini";
-        lsSet(AI_CFG_KEY, { apiUrl, apiKey, model });
+        settingsService.patchAI({ apiUrl, apiKey, model });
 
         const maxVal = Number(wrap.querySelector("#inpAgMax").value) || 100;
         const userText = wrap.querySelector("#inpAgText").value.trim();
@@ -257,14 +270,9 @@ export function openAutoGradeModal({
             content.push({ type: "image_url", image_url: { url: im.dataUrl } });
           }
           const endpoint = apiUrl.replace(/\/+$/, "") + "/chat/completions";
-          const resp = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({ model, messages: [{ role: "user", content }] })
-          });
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const data = await resp.json();
-          const feedback = data.choices?.[0]?.message?.content;
+          const llmRes = await llmAdapter.chat({ apiUrl: endpoint, apiKey, model, messages: [{ role: "user", content }] });
+          if (!llmRes.ok) throw new Error(llmRes.error || "AI 调用失败");
+          const feedback = llmRes.content;
           if (typeof feedback !== "string" || !feedback.trim()) throw new Error("未收到打分内容");
           const m = feedback.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
           const score = m ? Number(m[1]) : null;

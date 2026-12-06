@@ -172,7 +172,7 @@ export async function renderPracticePage(host, onBadgeRefresh, renderCet) {
         </div>
         <div style='display:${showCet ? "none" : "flex"};align-items:center;gap:8px;flex-wrap:wrap'>
           <button id="btnOpenAiPrompt" type="button" class="btn sm soft">✨ AI 出题/模板提示词</button>
-          <button id="btnPracticeAutoGrade" type="button" class="btn sm">🎯 万能自动打分</button>
+          <button id="btnPracticeAutoGrade" type="button" class="btn sm">🎯 溯知 · 随题批阅</button>
           <span class="badge ok">共 ${items.length} 份</span>
         </div>
       </div>
@@ -293,7 +293,7 @@ export async function renderPracticePage(host, onBadgeRefresh, renderCet) {
         </div>
         <div class="row" style="margin-top:12px">
           <button type="button" class="btn sm soft" id="btnGuideAiPrompt">✨ 打开 AI 出题提示词生成器</button>
-          <button type="button" class="btn sm soft" id="btnGuideAutoGrade">🎯 打开万能自动打分</button>
+          <button type="button" class="btn sm soft" id="btnGuideAutoGrade">🎯 打开溯知 · 随题批阅</button>
         </div>
       </div>
     </div>
@@ -358,7 +358,9 @@ export async function renderPracticePage(host, onBadgeRefresh, renderCet) {
   host.querySelectorAll("[data-pgrade]").forEach(btn => btn.addEventListener("click", () => {
     const it = items.find(x => x.id === btn.dataset.pgrade);
     if (!it) return;
-    const defMax = (it.subject === "math" || it.subject === "signal") && it.category === "paper" ? 150 : 100;
+    const defMax = Number.isFinite(Number(it.totalScore)) && Number(it.totalScore) > 0
+      ? Number(it.totalScore)
+      : ((it.subject === "math" || it.subject === "signal") && it.category === "paper" ? 150 : 100);
     openAutoGradeModal({ title: it.title, subject: it.subject, maxScore: defMax, refId: it.id, onScored: rerender });
   }));
   host.querySelectorAll("[data-pedit]").forEach(btn => btn.addEventListener("click", () => {

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stage 2 Isolated Browser IndexedDB Test</title>
+</head>
+<body>
+  <pre id="out">Running...</pre>
+  <script type="module">
+    import { createGradingRepo } from "../../app/adapters/idb/grading-db.js";
+    import { createImageRepo } from "../../app/adapters/idb/image-db.js";
+    import { createScoreService } from "../../app/services/score-service.js";
+    import { SCORE_TYPE } from "../../app/domain/score/model.js";
+
+    const out = document.getElementById("out");
+    const suffix = Date.now().toString(36);
+    const gDbName = `kaoyan28_test_grading_${suffix}`;
+    const iDbName = `kaoyan28_test_images_${suffix}`;
+
+    async function run() {
+      const gRepo = createGradingRepo(gDbName);
+      const iRepo = createImageRepo(iDbName);
+      const scoreSvc = createScoreService({ repo: gRepo });
+
+      await scoreSvc.record({
+        scoreId: "s_browser_1",
+        type: SCORE_TYPE.PRACTICE,
+        paperId: "swu844-mock-01",
+        sub: "signal",
+        title: "844模拟01",
+        score: 132,
+        maxScore: 150,
+        confirmed: true
+      });
+      const got = await scoreSvc.getForPaper("swu844-mock-01");
+      if (got.length !== 1 || got[0].score !== 132) throw new Error("Grading DB roundtrip failed");
+
+      const mig1 = await scoreSvc.migrateLegacyState({
+        exams: { "exam::2026-12-25__math": { math: { score: 110, maxScore: 150, hasSheet: true } } }
+      });
+      const mig2 = await scoreSvc.migrateLegacyState({
+        exams: { "exam::2026-12-25__math": { math: { score: 110, maxScore: 150, hasSheet: true } } }
+      });
+      if (mig1.migrated !== 1 || !mig2.skipped) throw new Error("Idempotent migration failed");
+
+      await iRepo.put("originals", { imageId: "img_1", sessionId: "ses_1", hash: "abc", size: 123 });
+      const orig = await iRepo.get("originals", "img_1");
+      if (!orig || orig.hash !== "abc") throw new Error("Image DB roundtrip failed");
+
+      // Test real IDB atomic rollback on invalid key inside putBatch
+      let rolledBack = false;
+      try {
+        await gRepo.putBatch(
+          [
+            { scoreId: "rollback_probe_1", type: SCORE_TYPE.TEST, sub: "math", score: 10, maxScore: 100, confirmed: false },
+            { /* missing scoreId keyPath -> triggers DataError and aborts entire IDB tx */ }
+          ],
+          { id: "mig_should_rollback", appliedAt: new Date().toISOString(), checksum: "x" }
+        );
+      } catch (_) {
+        rolledBack = true;
+      }
+      const probe = await gRepo.get("scores", "rollback_probe_1");
+      const probeMig = await gRepo.get("migrations", "mig_should_rollback");
+      if (!rolledBack || probe || probeMig) throw new Error("Real IDB atomic rollback failed");
+
+      // Clean up isolated test DBs
+      await Promise.all([
+        new Promise(r => { const q = indexedDB.deleteDatabase(gDbName); q.onsuccess = q.onerror = q.onblocked = r; }),
+        new Promise(r => { const q = indexedDB.deleteDatabase(iDbName); q.onsuccess = q.onerror = q.onblocked = r; })
+      ]);
+
+      window.__IDB_TEST_RESULT__ = { ok: true, passed: 4 };
+      out.textContent = "PASS: 4/4 isolated browser IndexedDB tests";
+    }
+
+    run().catch(err => {
+      window.__IDB_TEST_RESULT__ = { ok: false, error: String(err) };
+      out.textContent = "FAIL: " + err;
+    });
+  </script>
+</body>
+</html>

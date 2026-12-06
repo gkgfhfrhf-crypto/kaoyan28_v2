@@ -7,6 +7,9 @@ import { computeOverviewStats, getEffectiveTasks, lsGet, lsSet, RETEST_STATE_KEY
 import { openModal, showToast } from "./core/modal.js";
 import { openAutoGradeModal } from "./core/auto-grade.js";
 import { exportLocalBackup, initAutoSync, openImportBackupModal, openImportPlanModal, openSyncModal } from "./core/sync.js";
+import { archiveService, buildRuntimeCatalog, settingsService } from "./core/services.js";
+import { CANONICAL_TYPE, listCatalog } from "./domain/paper/catalog.js";
+import { openGradingCenterModal } from "./pages/grading-center.js";
 import { timerEngine } from "./core/timer.js";
 import { applyParticlesState, mountGlobalParticles, mountTopbarParticles, openExamCountdownFullscreen, toggleParticles } from "./core/effects.js";
 
@@ -212,6 +215,7 @@ settingsMenu.addEventListener("click", e => {
   if (act === "open-sync") openSyncModal(renderCurrent);
   else if (act === "export-backup") exportLocalBackup();
   else if (act === "import-backup") openImportBackupModal(renderCurrent);
+  else if (act === "open-archive-precheck") openArchivePrecheckModal();
   else if (act === "export-plan-all") {
     downloadText(`28考研全周期安排_${todayIso()}.json`, JSON.stringify(SCHEDULE_DAYS, null, 2));
     showToast("已导出全部 391 天安排");
@@ -249,6 +253,48 @@ document.getElementById("btnSplitClear").addEventListener("click", () => {
     lsSet("kaoyan28_v2_split_notes", "");
   }
 });
+
+// 阅卷档案与迁移只读预检弹窗（不自动迁移真实用户数据）
+async function openArchivePrecheckModal() {
+  const [practiceItems, archives] = await Promise.all([
+    listAllPracticeItems().catch(() => []),
+    archiveService.list({ includeTrashed: true }).catch(() => [])
+  ]);
+  const builtinSwu = practiceItems.filter(x => x.source === "builtin");
+  const catalog = buildRuntimeCatalog(builtinSwu);
+  const sig = listCatalog(catalog, { sub: "signal" });
+  const legacyExamCnt = Object.values(store.state.exams || {}).reduce((s, m) => s + Object.keys(m || {}).length, 0);
+  const legacyScoreCnt = Object.keys(store.state.scores || {}).length;
+  const archCfg = settingsService.getArchiveConfig();
+
+  openModal({
+    title: "📦 阅卷档案与迁移预检（只读）",
+    wide: true,
+    bodyHtml: `
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card" style="padding:12px">
+          <strong>📚 全站试卷目录统计</strong>
+          <div class="card-sub" style="margin-top:6px">
+            全科总计：<b>${catalog.length}</b> 条（封存 180 + 独立 844 模拟 ${builtinSwu.length}）<br/>
+            西大 844 单科：<b>${sig.length}</b> 条（模拟卷 ${listCatalog(sig, { canonicalType: CANONICAL_TYPE.MOCK }).length} · 章节专项 ${listCatalog(sig, { canonicalType: CANONICAL_TYPE.CHAPTER }).length} · 训练计划 ${listCatalog(sig, { canonicalType: CANONICAL_TYPE.TRAINING_PLAN }).length}）
+          </div>
+        </div>
+        <div class="card" style="padding:12px">
+          <strong>🛡️ 迁移只读预检与归档状态</strong>
+          <div class="card-sub" style="margin-top:6px">
+            当前本机旧考卷记录：<b>${legacyExamCnt}</b> 条 · 旧成绩日志：<b>${legacyScoreCnt}</b> 条 · 归档索引：<b>${archives.length}</b> 条<br/>
+            缓存软提醒阈值：${archCfg.softLimitMB} MB · 保留天数：${archCfg.cacheRetentionDays} 天（当前为只读预检，不会自动修改或迁移您的真实历史数据）
+          </div>
+        </div>
+      </div>
+    `,
+    footerHtml: `<button type="button" class="btn ok" id="btnPrecheckOpenV2">🚀 打开溯知 · 阅卷研习中心</button><button type="button" class="btn pri" id="btnPrecheckBackup">⬇️ 导出本地完整备份</button><button type="button" class="btn" data-close-modal>关闭</button>`,
+    onMount(wrap, close) {
+      wrap.querySelector("#btnPrecheckOpenV2")?.addEventListener("click", () => { close(); openGradingCenterModal({ initialTab: "history", practiceItems: builtinSwu }); });
+      wrap.querySelector("#btnPrecheckBackup")?.addEventListener("click", () => exportLocalBackup());
+    }
+  });
+}
 
 // 全局搜索 (Ctrl+K)
 function openGlobalSearch() {
@@ -309,7 +355,8 @@ function openGlobalSearch() {
     }
   });
 }
-document.getElementById("btnTopAutoGrade").addEventListener("click", () => openAutoGradeModal());
+document.getElementById("btnTopSuzhi")?.addEventListener("click", () => openGradingCenterModal({ initialTab: "single" }));
+window.addEventListener("kaoyan28:open-grading-v2", e => openGradingCenterModal(e.detail || {}));
 document.getElementById("topCountdownPill").addEventListener("click", () => openExamCountdownFullscreen());
 document.getElementById("btnGlobalSearch").addEventListener("click", openGlobalSearch);
 document.addEventListener("keydown", e => {

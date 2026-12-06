@@ -5,6 +5,9 @@ import { lsGet, lsSet, RESCHED_KEY, SCHEDULE_DAYS, store, UNSEALED_KEY } from ".
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { timerEngine } from "../core/timer.js";
 import { esc, formatMathInline, SUBJECT_META } from "../core/utils.js";
+import { gateStatus } from "../domain/paper/answer-gate.js";
+import { normalize844DisplayTitle } from "../domain/paper/catalog.js";
+import { llmAdapter, settingsService } from "../core/services.js";
 
 let stdState = { sub: "all", stage: "all", status: "all", q: "", _focused: false };
 let extState = { sub: "all", cat: "all", status: "all", q: "", _focused: false };
@@ -129,10 +132,17 @@ function getExamResult(item) {
 function getAnswerLockStatus(item) {
   const rec = getExamResult(item).record;
   const hasSheet = Boolean(rec?.hasSheet || Object.keys(rec?.sheet || {}).length || rec?.photoCount > 0);
-  const hasScore = rec?.score !== "" && rec?.score != null;
-  const hasGraded = Boolean(hasScore || rec?.corrected || rec?.aiReport);
+  const hasScore = rec?.score !== "" && rec?.score != null && Number.isFinite(Number(rec.score));
+  // P0-3 fix: aiReport alone NEVER unlocks answers; only confirmed score or explicit corrected flag counts!
+  const confirmedScore = Boolean(hasScore || rec?.corrected);
   const ready = item.eff.openAt <= Date.now() && (!item.pdf || isPaperUnsealed(item.origKey, item.eff));
-  return { unlocked: ready && hasSheet && hasGraded, hasSheet, hasGraded };
+  const st = gateStatus({
+    submitted: hasSheet,
+    confirmedScore,
+    closedPeriod: !ready,
+    legacyUnlocked: Boolean(rec?.legacyUnlocked)
+  });
+  return { unlocked: st.unlocked, hasSheet, hasGraded: confirmedScore, reasons: st.reasons };
 }
 
 function collectStandardExams() {
@@ -151,7 +161,8 @@ function collectStandardExams() {
         meta,
         phase: String(d.phase || ""),
         sub: t.id,
-        title: t.title,
+        title: t.id === "signal" ? normalize844DisplayTitle(t.title, meta?.paperType) : t.title,
+        originalTitle: t.title,
         detail: t.detail,
         durationMin: meta?.durationMin || t.duration_min || 180,
         totalScore: meta?.totalScore || t.exam_total_score || (t.id === "english" || t.id === "politics" ? 100 : 150),
@@ -885,7 +896,7 @@ function openScoreAndAiModal(item, rerender) {
           aiReport,
           hasSheet,
           photoCount,
-          corrected: score != null || Boolean(aiReport.trim()),
+          corrected: score != null,
           updatedAt: new Date().toISOString()
         };
         if (legacyDate && store.state.exams[legacyDate]?.[sub] === record) {
@@ -901,7 +912,8 @@ function openScoreAndAiModal(item, rerender) {
         const apiUrl = wrap.querySelector("#inpAiUrl").value.trim();
         const apiKey = wrap.querySelector("#inpAiKey").value.trim();
         const model = wrap.querySelector("#inpAiModel").value.trim() || "gpt-4o-mini";
-        lsSet("kaoyan28_ai_cfg_v37", { apiUrl, apiKey, model });
+        // P1-1 fix: field-level patchAI preserves extra config fields
+        settingsService.patchAI({ apiUrl, apiKey, model });
         if (!apiUrl || !apiKey) return showToast("请先展开并填写 AI 接口地址与 API Key");
 
         const repBox = wrap.querySelector("#aiReportBox");
@@ -911,27 +923,20 @@ function openScoreAndAiModal(item, rerender) {
         repBox.textContent = "正在调用 AI 批改…";
         try {
           const files = Array.from(wrap.querySelector("#inpAiPhotos").files || []);
-          const content = [{ type: "text", text: `请批改这份《${title}》（满分 ${maxScore} 分），给出逐题诊断、扣分原因与最终总分（格式：总分：XX分）。` }];
+          const content = [{ type: "text", text: `请批改这份《${title}》（满分 ${maxScore} 分），给出逐题诊断、扣分原因与参考建议。` }];
           for (const f of files.slice(0, 4)) {
             const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
             content.push({ type: "image_url", image_url: { url: dataUrl } });
           }
           const endpoint = apiUrl.replace(/\/+$/, "") + "/chat/completions";
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({ model, messages: [{ role: "user", content }] })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const j = await res.json();
-          const txt = j.choices?.[0]?.message?.content;
+          const res = await llmAdapter.chat({ apiUrl: endpoint, apiKey, model, messages: [{ role: "user", content }] });
+          if (!res.ok) throw new Error(res.error || "AI 调用失败");
+          const txt = res.content;
           if (typeof txt !== "string" || !txt.trim()) throw new Error("未返回批改内容");
           aiReport = txt;
           repBox.textContent = txt;
-          const m = txt.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
-          if (m) wrap.querySelector("#inpExamScore").value = m[1];
           if (files.length > 0) wrap.querySelector("#chkExamHasSheet").checked = true;
-          showToast("AI 批改完成，请点「保存交卷与成绩」解锁答案");
+          showToast("AI 辅助诊断完成，请人工核对并填写确认分数后点「保存交卷与成绩」");
         } catch (e) {
           repBox.textContent = ["批改失败：" + e.message, aiReport].filter(Boolean).join("\n\n");
         } finally {

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="28考研打卡" />
   <title>28考研全周期打卡 1.0 · 西大844 / 数二 / 英语二 / 政治</title>
-  <link rel="manifest" href="./manifest.json?v=1.0-audit-4" />
+  <link rel="manifest" href="./manifest.json?v=1.0-cet-1" />
   <link rel="icon" type="image/png" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="./app/styles/tokens.css?v=1.0-cet-5" />
@@ -19,8 +19,8 @@
   <script defer src="./assets/vendor/pdf.min.js"></script>
   <script src="./assets/data/schedule-data.js?v=1.0-audit-5"></script>
   <script>window.SCHEDULE_DATA = typeof SCHEDULE_DATA !== "undefined" ? SCHEDULE_DATA : [];</script>
-  <script src="./assets/data/exam-vault-meta.js?v=1.0-audit-4"></script>
-  <script src="./app/core/math-pretty.js?v=1.0-audit-4"></script>
+  <script src="./assets/data/exam-vault-meta.js?v=1.0-cet-1"></script>
+  <script src="./app/core/math-pretty.js?v=1.0-cet-1"></script>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -41,6 +41,7 @@
         <button class="mode-btn is-active" data-mode="checkin" type="button">打卡</button>
         <button class="mode-btn" data-mode="plotter" type="button">绘图台</button>
         <button class="mode-btn" data-mode="notes" type="button">自由笔记</button>
+        <button class="mode-btn" id="btnTopSuzhi" data-mode="suzhi" type="button" title="溯知 · 阅卷研习中心（溯其所失，知其所以）">溯知</button>
       </nav>
 
       <div class="topbar-right">
@@ -52,9 +53,6 @@
         <div class="topbar-dock" aria-label="快捷工具">
           <button id="btnGlobalSearch" class="dock-btn" type="button" title="全局搜索 (Ctrl+K)">
             <i data-lucide="search" class="topbar-ico"></i><span>搜索</span>
-          </button>
-          <button id="btnTopAutoGrade" class="dock-btn" type="button" title="任意内容拍照/文字/PDF 自动打分">
-            <i data-lucide="sparkles" class="topbar-ico"></i><span>打分</span>
           </button>
           <button id="topCountdownPill" class="dock-btn tabular" type="button" title="2027年12月18日：预计初试第一天，点击进入纯净全屏倒计时">
             <i data-lucide="flag" class="topbar-ico"></i><span id="topCountdownText">距28初试 -- 天</span>
@@ -77,6 +75,7 @@
               <button type="button" data-action="open-sync">云同步设置 (GitHub Gist)</button>
               <button type="button" data-action="export-backup">导出本地完整备份 (.json)</button>
               <button type="button" data-action="import-backup">导入备份文件 (.json)</button>
+              <button type="button" data-action="open-archive-precheck">阅卷档案与迁移预检</button>
               <div class="dropdown-divider"></div>
               <div class="dropdown-group-title">📋 计划导出与重排</div>
               <button type="button" data-action="export-plan-all">导出全部安排（AI 重排用）</button>

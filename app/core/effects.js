@@ -417,7 +417,8 @@ export function mountGlobalParticles() {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const want = W < 640 ? 140 : 260;
+    const lowPerf = (navigator.hardwareConcurrency || 8) <= 4;
+    const want = Math.round((W < 640 ? 140 : 260) * (lowPerf ? 0.55 : 1));
     while (pts.length < want) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 0.04 + Math.random() * 0.2;
@@ -531,7 +532,8 @@ export function mountFsBgParticles(ov) {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const want = W < 640 ? 140 : 260;
+    const lowPerf = (navigator.hardwareConcurrency || 8) <= 4;
+    const want = Math.round((W < 640 ? 140 : 260) * (lowPerf ? 0.55 : 1));
     while (pts.length < want) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 0.04 + Math.random() * 0.2;
@@ -558,6 +560,7 @@ export function mountFsBgParticles(ov) {
       const isPaper = ov.classList.contains("is-paper");
       const pal = isAmber ? PALETTES.amber : PALETTES.blue;
       ctx.clearRect(0, 0, W, H);
+      if (ov.dataset.particlesOff === "1") return;
 
       if (!isPaper) {
         const g1 = ctx.createRadialGradient(W * 0.22, H * 0.20, 0, W * 0.22, H * 0.20, Math.max(W, H) * 0.62);

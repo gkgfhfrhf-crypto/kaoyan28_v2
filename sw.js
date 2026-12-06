@@ -1,7 +1,7 @@
 /* Offline application shell. Study resources cache only when opened. */
-/* sw-release: 1.0-cet-6 */
+/* sw-release: 1.0-unify-1 */
 importScripts("./app/core/cache-version.js");
-const APP_CACHE = "kaoyan28-app-1.0-cet-6";
+const APP_CACHE = "kaoyan28-app-1.0-suzhi-1";
 const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
 
 const SHELL = [
@@ -10,9 +10,25 @@ const SHELL = [
   "./app/main.js", "./app/core/cet.js", "./app/pages/cet.js",
   "./app/core/audio.js", "./app/core/auto-grade.js", "./app/core/cache-version.js", "./app/core/data-loader.js",
   "./app/core/effects.js", "./app/core/knowledge-trees.js", "./app/core/math-pretty.js",
-  "./app/core/modal.js", "./app/core/storage.js", "./app/core/sync.js",
+  "./app/core/modal.js", "./app/core/services.js", "./app/core/storage.js", "./app/core/sync.js",
   "./app/core/timer.js", "./app/core/translate.js", "./app/core/utils.js", "./app/core/version.js",
-  "./app/pages/ai-prompt.js", "./app/pages/calendar.js", "./app/pages/exams.js",
+  "./app/adapters/idb/idb-core.js", "./app/adapters/idb/grading-db.js", "./app/adapters/idb/image-db.js",
+  "./app/adapters/idb/vault-repo.js", "./app/adapters/idb/freenote-repo.js",
+  "./app/adapters/ls/ls-store.js", "./app/adapters/net/llm.js",
+  "./app/domain/grading/types.js", "./app/domain/grading/rubric.js", "./app/domain/grading/scoring.js",
+  "./app/domain/grading/engine.js", "./app/domain/grading/root-cause.js", "./app/domain/grading/merge.js",
+  "./app/domain/grading/legacy.js", "./app/domain/grading/protocol.js",
+  "./app/domain/math/normalize.js", "./app/domain/math/equiv.js",
+  "./app/domain/score/model.js", "./app/domain/score/aggregate.js",
+  "./app/domain/paper/catalog.js", "./app/domain/paper/context.js", "./app/domain/paper/answer-gate.js",
+  "./app/domain/answer/model.js", "./app/domain/paper-image/pipeline.js",
+  "./app/domain/archive/manifest.js", "./app/domain/sync/merge.js", "./app/domain/timer/engine.js",
+  "./app/services/score-service.js", "./app/services/settings-service.js", "./app/services/answer-service.js",
+  "./app/services/rubric-service.js", "./app/services/grading-service.js", "./app/services/attempt-service.js",
+  "./app/services/archive-service.js", "./app/services/sync-service.js", "./app/services/search-service.js",
+  "./app/ui/grading-modal.js",
+  "./app/ui/suzhi-export.js",
+  "./app/pages/ai-prompt.js", "./app/pages/calendar.js", "./app/pages/exams.js", "./app/pages/grading-center.js",
   "./app/pages/notes.js", "./app/pages/plotter.js", "./app/pages/practice.js",
   "./app/pages/resources.js", "./app/pages/retest.js", "./app/pages/subjects.js",
   "./app/pages/plan-calendar.js", "./app/pages/study-guide.js", "./app/pages/timer.js", "./app/pages/today.js", "./app/pages/vocab.js",

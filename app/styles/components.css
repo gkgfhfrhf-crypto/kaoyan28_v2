@@ -2242,3 +2242,211 @@ html.dark .kt-map-overlay .kt-map-stage {
   }
   #examPaperPrintRoot .ep-q-item { break-inside: avoid; }
 }
+
+/* ═══ 溯知 · 阅卷研习中心（复用全屏倒计时背景渐变与动态粒子引擎） ═══ */
+.suzhi-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 255;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse 85% 60% at 50% 34%, #0b2545 0%, #061326 42%, #020712 100%);
+  color: #e2eefc;
+  overflow: hidden;
+  transition: background 0.35s ease, color 0.25s ease;
+}
+.suzhi-overlay.is-paper {
+  background: radial-gradient(ellipse at 50% 38%, #ebf6ff 0%, #f2f8fd 58%, #e6f1fa 100%);
+  color: #16293d;
+}
+.suzhi-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 18px 20px;
+  gap: 14px;
+  min-height: 0;
+}
+.suzhi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(18, 41, 70, 0.72);
+  border: 1px solid rgba(148, 197, 255, 0.18);
+  backdrop-filter: blur(14px);
+}
+.suzhi-overlay.is-paper .suzhi-header {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(30, 95, 138, 0.16);
+}
+.suzhi-brand-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f0f7ff;
+}
+.suzhi-brand-sub {
+  font-size: 12px;
+  color: #9dc2e6;
+  margin-top: 2px;
+}
+.suzhi-overlay.is-paper .suzhi-brand-title { color: #0f2942; }
+.suzhi-overlay.is-paper .suzhi-brand-sub { color: #4b6b8a; }
+.suzhi-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 12px;
+}
+.suzhi-panel {
+  border-radius: 16px;
+  padding: 16px 18px;
+  background: rgba(18, 41, 70, 0.68);
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  backdrop-filter: blur(12px);
+  color: #e6f0fb;
+}
+.suzhi-overlay.is-paper .suzhi-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(30, 95, 138, 0.15);
+  color: #16293d;
+}
+.suzhi-paper-sheet {
+  border-radius: 14px;
+  padding: 18px 20px;
+  background: #fbfdff;
+  color: #162638;
+  border: 1px solid rgba(30, 95, 138, 0.18);
+  line-height: 1.65;
+}
+.suzhi-overlay .input,
+.suzhi-overlay .select,
+.suzhi-overlay textarea.input {
+  background: rgba(10, 25, 47, 0.72);
+  color: #eef6ff;
+  border-color: rgba(148, 197, 255, 0.24);
+}
+.suzhi-overlay.is-paper .input,
+.suzhi-overlay.is-paper .select,
+.suzhi-overlay.is-paper textarea.input {
+  background: #ffffff;
+  color: #16293d;
+  border-color: rgba(30, 95, 138, 0.24);
+}
+.suzhi-overlay .btn {
+  background: rgba(26, 56, 94, 0.76);
+  color: #e8f3ff;
+  border-color: rgba(148, 197, 255, 0.22);
+}
+.suzhi-overlay.is-paper .btn {
+  background: #eef5fc;
+  color: #16324f;
+  border-color: rgba(30, 95, 138, 0.2);
+}
+.suzhi-overlay .btn.pri {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #3b82f6;
+}
+.suzhi-overlay .btn.ok {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #14b8a6;
+}
+.suzhi-overlay .btn.danger {
+  background: rgba(185, 28, 28, 0.85);
+  color: #ffffff;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.suzhi-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.suzhi-step-row {
+  display: grid;
+  grid-template-columns: 185px minmax(0, 1fr) 118px auto;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .suzhi-shell { padding: 10px 10px; }
+  .suzhi-grid-2 { grid-template-columns: 1fr; }
+  .suzhi-step-row { grid-template-columns: 1fr; }
+}
+@media print {
+  body > *:not(#suzhiPrintRoot) { display: none !important; }
+  #suzhiPrintRoot { display: block !important; color: #000; background: #fff; }
+}
+
+/* ═══ 溯知深邃星海模式 · 雾蓝玻璃一致性覆写（消除纯白卡片/白胶囊/刺眼输入框） ═══ */
+.suzhi-overlay:not(.is-paper) .pill-tabs {
+  background: rgba(14, 33, 56, 0.72);
+  border: 1px solid rgba(148, 197, 255, 0.20);
+  padding: 4px;
+  border-radius: 12px;
+}
+.suzhi-overlay:not(.is-paper) .pill-tab {
+  background: transparent;
+  color: #b4d0ec;
+  border: 1px solid transparent;
+}
+.suzhi-overlay:not(.is-paper) .pill-tab:hover {
+  background: rgba(56, 118, 192, 0.22);
+  color: #edf6ff;
+}
+.suzhi-overlay:not(.is-paper) .pill-tab.is-active {
+  background: rgba(48, 108, 182, 0.42);
+  color: #f4f9ff;
+  border-color: rgba(148, 197, 255, 0.34);
+  box-shadow: none;
+}
+.suzhi-overlay:not(.is-paper) .task-card,
+.suzhi-overlay:not(.is-paper) .card {
+  background: rgba(16, 36, 62, 0.68);
+  color: #e6f1fc;
+  border: 1px solid rgba(148, 197, 255, 0.18);
+}
+.suzhi-overlay:not(.is-paper) .suzhi-paper-sheet {
+  background: rgba(16, 36, 62, 0.74);
+  color: #e6f1fc;
+  border: 1px solid rgba(148, 197, 255, 0.20);
+}
+.suzhi-overlay:not(.is-paper) .card-sub {
+  color: #9dc2e6;
+}
+.suzhi-overlay:not(.is-paper) .badge {
+  background: rgba(24, 52, 88, 0.82);
+  color: #d9ecff;
+  border: 1px solid rgba(148, 197, 255, 0.22);
+}
+.suzhi-overlay:not(.is-paper) .badge.ok {
+  background: rgba(15, 118, 110, 0.36);
+  color: #a7f3d0;
+  border-color: rgba(45, 212, 191, 0.32);
+}
+.suzhi-overlay:not(.is-paper) .badge.warn {
+  background: rgba(180, 83, 9, 0.36);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.32);
+}
+.suzhi-overlay:not(.is-paper) .input::placeholder,
+.suzhi-overlay:not(.is-paper) textarea.input::placeholder {
+  color: #7ea3c9;
+}
+.suzhi-overlay:not(.is-paper) .select option {
+  background: #0c213d;
+  color: #eaf4ff;
+}

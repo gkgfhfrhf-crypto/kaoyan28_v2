@@ -151,7 +151,7 @@ async function fetchPdfBytesWithRetry(url, onProgress, isClosed) {
   throw lastErr || new Error("PDF 网络加载失败");
 }
 
-export async function openPdfReader({ src, blob = null, title = "PDF 阅读器", pdfKey = "", legacyPdfKey = "", vocabNav = null }) {
+export async function openPdfReader({ src, blob = null, title = "PDF 阅读器", pdfKey = "", legacyPdfKey = "", vocabNav = null, cetStudy = null }) {
   let curSrc = src;
   let curBlob = blob;
   let curTitle = title;
@@ -233,6 +233,13 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       </div>
     </div>
     <div id="pdfVocabBar" class="pdf-vocab-bar ${curVocabNav ? "" : "hidden"}"></div>
+    ${cetStudy?.audio ? `<div class="pdf-trans-bar" id="cetListenBar">
+      <audio id="cetAudio" preload="metadata" controls src="${esc(cetStudy.audio)}" style="width:min(320px,100%);max-width:100%"></audio>
+      <button class="btn sm pri" id="cetQuestions" type="button" aria-pressed="true">练习题</button>
+      <button class="btn sm" id="cetTranscript" type="button" aria-pressed="false">原文、答案与解析</button>
+      ${cetStudy.matched ? "" : '<span class="card-sub">同编号音频 · 对应关系待核对</span>'}
+      <span id="cetAudioError" class="card-sub hidden" role="status">音频无法播放，请检查资料或网络。</span>
+    </div>` : ""}
     <div id="pdfTransBar" class="pdf-trans-bar hidden">
       <input id="inpPdfTrans" class="input" style="flex:1;min-width:220px;padding:5px 10px" placeholder="输入或粘贴 PDF 中的英文单词 / 句子（仅点击翻译或按回车时查询）…" />
       <button type="button" class="btn sm pri" id="btnPdfDoTrans">🔍 翻译</button>
@@ -459,10 +466,18 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
   let loadTask = null;
   let observer = null;
   let loadSeq = 0;
+  const cetAudio = ov.querySelector("#cetAudio");
   const close = () => {
+    if (closed) return;
     closed = true;
     loadSeq++;
     flushScratch();
+    if (cetAudio) {
+      cetAudio.pause();
+      cetAudio.removeAttribute("src");
+      cetAudio.load();
+    }
+    window.removeEventListener("cet-expired", close);
     observer?.disconnect();
     loadTask?.destroy().catch(() => {});
     stopScroll();
@@ -732,6 +747,29 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       area.querySelector("#btnPdfFallbackOffline")?.addEventListener("click", () => renderOfflineVocabView());
     }
   };
+
+  if (cetStudy) window.addEventListener("cet-expired", close);
+  if (cetAudio) {
+    const questions = ov.querySelector("#cetQuestions");
+    const transcript = ov.querySelector("#cetTranscript");
+    cetAudio.addEventListener("error", () => ov.querySelector("#cetAudioError").classList.remove("hidden"));
+    const showPart = review => {
+      const next = review ? cetStudy.review : cetStudy.pdf;
+      if (next === curSrc) return;
+      flushScratch();
+      curSrc = next;
+      curTitle = cetStudy.title + (review ? " · 原文与解析" : " · 练习题");
+      key = `cet-${cetStudy.id}${review ? "::transcript" : ""}`;
+      questions.setAttribute("aria-pressed", String(!review));
+      transcript.setAttribute("aria-pressed", String(review));
+      questions.classList.toggle("pri", !review);
+      transcript.classList.toggle("pri", review);
+      loadScratchForKey();
+      loadCurrentPdf();
+    };
+    questions.addEventListener("click", () => showPart(false));
+    transcript.addEventListener("click", () => showPart(true));
+  }
 
   // 词库 PDF 专属分类 / Day / 单元筛选与搜词速跳栏
   const switchVocabTarget = (next) => {
