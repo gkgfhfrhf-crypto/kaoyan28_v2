@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 统一工具函数 */
+/* 28考研全周期打卡 · 统一工具函数 */
 export const EXAM_DATE = "2027-12-18";
 
 export const SUBJECT_META = {

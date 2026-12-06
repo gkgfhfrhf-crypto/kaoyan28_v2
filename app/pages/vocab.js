@@ -1,8 +1,8 @@
-/* 28考研全周期打卡 (v1.0.0) · 6026 单词中心（竖排各词性首义高亮 + ★标星 + 快捷键 + 盲听拼写 + 站内9档滚动PDF） */
+/* 28考研全周期打卡 · 6026 单词中心（竖排各词性首义高亮 + ★标星 + 快捷键 + 盲听拼写 + 站内9档滚动PDF） */
 import { ensureVocabData } from "../core/data-loader.js";
 import { getDailyVocabPlan, lsGet, lsSet, store, VOCAB_MARKS_KEY, VOCAB_SRS_KEY } from "../core/storage.js";
 import { openPdfReader, showToast } from "../core/modal.js";
-import { esc, speakWord, todayIso } from "../core/utils.js";
+import { addDays, esc, speakWord, todayIso } from "../core/utils.js";
 
 let vState = {
   scope: "daily", // daily | all
@@ -14,9 +14,38 @@ let vState = {
   cat: "all",
   dictFeedback: "",
   sessionSkipped: new Set(),
-  sessionRetry: []
+  sessionRetry: [],
+  sessionKey: ""
 };
 let vocabKeyHandler = null;
+
+export function openDailyVocabSession() {
+  vState.scope = "daily";
+  vState.mode = "study";
+}
+
+function syncSession(plan) {
+  const key = vState.scope === "daily" && plan ? `daily:${plan.dayNo}` : "all";
+  if (vState.sessionKey === key) return;
+  vState.sessionKey = key;
+  vState.reveal = false;
+  vState.history = [];
+  vState.backIdx = -1;
+  vState.dictFeedback = "";
+  vState.sessionSkipped.clear();
+  vState.sessionRetry = [];
+}
+
+export function openDailyVocabPdf(date, dayNo = getDailyVocabPlan(date)?.dayNo) {
+  if (!Number.isInteger(dayNo) || dayNo < 1 || dayNo > 40) return;
+  const first = (dayNo - 1) * 4 + 1;
+  return openPdfReader({
+    src: `./assets/study/vocabulary/day-${dayNo}.pdf`,
+    title: `Day ${dayNo}（单元 ${first}–${first + 3}）重点单词 PDF`,
+    pdfKey: `vocab_day_${dayNo}`,
+    legacyPdfKey: getDailyVocabPlan(date)?.dayNo === dayNo ? `vocab::${date}` : ""
+  });
+}
 
 function renderPosMeanings(word, rawMeaning, marks) {
   const txt = String(rawMeaning || "").trim();
@@ -58,7 +87,7 @@ export async function renderVocabPage(host) {
 
   const date = store.state.selectedDate;
   const plan = getDailyVocabPlan(date);
-  if (vState.scope === "daily" && !plan) vState.scope = "all";
+  syncSession(plan);
 
   const srs = lsGet(VOCAB_SRS_KEY, {});
   const marks = lsGet(VOCAB_MARKS_KEY, {});
@@ -86,13 +115,15 @@ export async function renderVocabPage(host) {
       }
     }
   } else {
-    queue = data.rows.filter(r => {
-      if (vState.cat !== "all" && r[3] !== vState.cat) return false;
-      if (srs[r[0]]?.mastered) return false;
-      if (vState.sessionSkipped.has(r[0])) return false;
-      if (srs[r[0]]?.due && srs[r[0]].due > today) return false;
-      return true;
-    }).slice(0, 60);
+    const available = data.rows.filter(row => {
+      const word = row[0];
+      if (vState.cat !== "all" && row[3] !== vState.cat) return false;
+      if (srs[word]?.mastered || vState.sessionSkipped.has(word)) return false;
+      return !srs[word]?.due || srs[word].due <= today;
+    });
+    const retrySet = new Set(vState.sessionRetry);
+    const retries = available.filter(row => retrySet.has(row[0]));
+    queue = [...available.filter(row => !retrySet.has(row[0])).slice(0, Math.max(1, 60 - retries.length)), ...retries];
   }
 
   const curRow = (vState.backIdx >= 0 && vState.history[vState.backIdx]) ? vState.history[vState.backIdx] : queue[0];
@@ -107,7 +138,7 @@ export async function renderVocabPage(host) {
         </div>
         <div class="pill-tabs">
           ${plan ? `<button type="button" class="pill-tab ${vState.scope === "daily" ? "is-active" : ""}" data-vscope="daily">当天四单元 (${plan.start + 1}–${plan.end})</button>` : ""}
-          <button type="button" class="pill-tab ${vState.scope === "all" ? "is-active" : ""}" data-vscope="all">全库自由刷</button>
+          <button type="button" class="pill-tab ${(vState.scope === "all" || !plan) ? "is-active" : ""}" data-vscope="all">全库自由刷</button>
         </div>
       </div>
 
@@ -135,6 +166,20 @@ export async function renderVocabPage(host) {
             return `<button type="button" class="btn sm ${isCur ? "pri" : ""}" style="justify-content:space-between" data-day-pdf="${dNo}"><span>Day ${dNo}</span><span class="card-sub" style="${isCur ? "color:#fff" : ""}">单元 ${uStart}–${uEnd}</span></button>`;
           }).join("")}
         </div>
+        <details style="margin-top:12px">
+          <summary>按词频分类与单元查找 PDF</summary>
+          ${data.groups.map(group => `
+            <details style="margin:8px 0">
+              <summary>${esc(group.label)}</summary>
+              <div class="row" style="margin-top:6px;flex-wrap:wrap">
+                <button type="button" class="btn sm soft" data-vocab-category-pdf="${esc(group.id)}">打开${esc(group.label)} PDF</button>
+                ${data.units.filter(unit => unit.category === group.id).map(unit => `
+                  <button type="button" class="btn sm" data-vocab-unit-pdf="${unit.number}">单元 ${unit.number}</button>
+                `).join("")}
+              </div>
+            </details>
+          `).join("")}
+        </details>
       </div>
 
       ${vState.mode === "browse" ? `
@@ -254,13 +299,20 @@ export async function renderVocabPage(host) {
   host.querySelectorAll("[data-vscope]").forEach(b => b.addEventListener("click", () => { vState.scope = b.dataset.vscope; vState.backIdx = -1; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
   host.querySelectorAll("[data-vmode]").forEach(b => b.addEventListener("click", () => { vState.mode = b.dataset.vmode; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
   host.querySelector("#btnResetSessionQueue")?.addEventListener("click", () => { vState.sessionSkipped.clear(); vState.sessionRetry = []; rerender(); });
-  host.querySelector("#btnOpenDayPdf")?.addEventListener("click", () => openPdfReader({ src: plan.pdfUrl, title: `Day ${plan.dayNo}（单元 ${plan.start + 1}–${plan.end}）重点单词 PDF`, pdfKey: "vocab_day_" + plan.dayNo }));
-  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./vocab-pdf-v7/all.pdf?v=1.0.0", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
+  host.querySelector("#btnOpenDayPdf")?.addEventListener("click", () => openDailyVocabPdf(date));
+  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./assets/study/vocabulary/all.pdf", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
+  host.querySelectorAll("[data-vocab-unit-pdf]").forEach(button => button.addEventListener("click", () => {
+    const number = Number(button.dataset.vocabUnitPdf);
+    openPdfReader({ src: `./assets/study/vocabulary/unit-${number}.pdf`, title: `单元 ${number} · 单词 PDF`, pdfKey: `vocab_unit_${number}` });
+  }));
+  host.querySelectorAll("[data-vocab-category-pdf]").forEach(button => button.addEventListener("click", () => {
+    const id = button.dataset.vocabCategoryPdf;
+    const group = data.groups.find(entry => entry.id === id);
+    if (group) openPdfReader({ src: `./assets/study/vocabulary/${id}.pdf`, title: `${group.label} · 单词 PDF`, pdfKey: `vocab_category_${id}` });
+  }));
   host.querySelector("#btnTogglePdfDir")?.addEventListener("click", () => host.querySelector("#vocabPdfDir")?.classList.toggle("hidden"));
-  host.querySelectorAll("[data-day-pdf]").forEach(b => b.addEventListener("click", () => {
-    const dNo = Number(b.dataset.dayPdf);
-    const uStart = (dNo - 1) * 4 + 1;
-    openPdfReader({ src: `./vocab-pdf-v7/day-${dNo}.pdf?v=1.0.0`, title: `Day ${dNo}（单元 ${uStart}–${uStart + 3}）重点单词 PDF`, pdfKey: "vocab_day_" + dNo });
+  host.querySelectorAll("[data-day-pdf]").forEach(button => button.addEventListener("click", () => {
+    openDailyVocabPdf(date, Number(button.dataset.dayPdf));
   }));
   host.querySelectorAll("[data-speak]").forEach(b => b.addEventListener("click", () => speakWord(b.dataset.speak)));
   host.querySelector("#btnVocabFlip")?.addEventListener("click", () => { vState.reveal = !vState.reveal; rerender(); });
@@ -297,6 +349,9 @@ export async function renderVocabPage(host) {
       speakWord(curRow[0]);
       rerender();
     } else {
+      const records = lsGet(VOCAB_SRS_KEY, {});
+      records[curRow[0]] = { ...records[curRow[0]], mastered: false, due: today };
+      lsSet(VOCAB_SRS_KEY, records);
       vState.dictFeedback = `❌ 拼写有误（正确拼写：${curRow[0]}），已标为待复习`;
       vState.reveal = true;
       speakWord(curRow[0]);
@@ -328,15 +383,14 @@ export async function renderVocabPage(host) {
     const prev = curSrs[word] || { reps: 0, iv: 0 };
     vState.sessionRetry = vState.sessionRetry.filter(x => x !== word);
     if (q === 4) {
-      curSrs[word] = { reps: prev.reps + 1, iv: 999, mastered: true, due: "2099-12-31" };
+      curSrs[word] = { reps: (Number(prev.reps) || 0) + 1, iv: 999, mastered: true, due: "2099-12-31" };
       vState.sessionSkipped.add(word);
     } else if (q === 1) {
-      curSrs[word] = { reps: prev.reps + 1, iv: 1, mastered: false, due: today };
+      curSrs[word] = { reps: (Number(prev.reps) || 0) + 1, iv: 1, mastered: false, due: today };
       vState.sessionRetry.push(word); // 放回本轮队尾稍后重现，不卡在当前词
     } else {
       const iv = q === 2 ? 2 : Math.max(3, (prev.iv || 1) * 2);
-      const d = new Date(); d.setDate(d.getDate() + iv);
-      curSrs[word] = { reps: prev.reps + 1, iv, mastered: false, due: d.toISOString().slice(0, 10) };
+      curSrs[word] = { reps: (Number(prev.reps) || 0) + 1, iv, mastered: false, due: addDays(today, iv) };
       vState.sessionSkipped.add(word);
     }
     lsSet(VOCAB_SRS_KEY, curSrs);
@@ -364,7 +418,7 @@ export async function renderVocabPage(host) {
       return;
     }
     if (document.querySelector(".modal-backdrop, .pdf-overlay, .fs-cd-overlay:not(.hidden)")) return;
-    if (/INPUT|TEXTAREA|SELECT/i.test(e.target?.tagName || "")) return;
+    if (e.target?.closest?.("input, textarea, select, button, a, summary, [contenteditable]")) return;
     if (e.code === "Space") { e.preventDefault(); vState.reveal = !vState.reveal; rerender(); }
     else if (e.key === "1") doRate(1);
     else if (e.key === "2") doRate(2);

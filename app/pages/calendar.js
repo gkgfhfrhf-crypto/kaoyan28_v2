@@ -1,5 +1,6 @@
-/* 28考研全周期打卡 (v1.0.0) · 日历与成绩（391天四科进度 + 阶段推进条 + Chart.js 成绩折线图 + 里程碑全览） */
+/* 28考研全周期打卡 · 日历与成绩（391天四科进度 + 阶段推进条 + Chart.js 成绩折线图 + 里程碑全览） */
 import { computeOverviewStats, SCHEDULE_DAYS, store } from "../core/storage.js";
+import { openExamDay2 } from "./study-guide.js";
 import { openModal, showToast } from "../core/modal.js";
 import { esc, todayIso } from "../core/utils.js";
 
@@ -14,7 +15,9 @@ export function renderCalendarPage(host, navigate) {
   const scorePoints = [];
   for (const [date, subs] of Object.entries(store.state.exams || {})) {
     for (const [sub, rec] of Object.entries(subs || {})) {
-      if (rec?.score != null) scorePoints.push({ date, sub, title: rec.title || sub, score: Number(rec.score) });
+      if (rec?.score != null && Number.isFinite(Number(rec.score))) {
+        scorePoints.push({ date: rec.examDate || date, sub, title: rec.title || sub, score: Number(rec.score) });
+      }
     }
   }
   for (const rec of Object.values(store.state.scores || {})) {
@@ -42,7 +45,10 @@ export function renderCalendarPage(host, navigate) {
           <h2 class="card-title">📊 391 天全局进度与四科打卡看板</h2>
           <p class="card-sub">总进度 ${pct}%（已打卡 ${stats.partialDays} / ${stats.totalDays} 天）</p>
         </div>
-        <button type="button" class="btn sm soft" id="btnCalQuickScore">➕ 手动录入模考成绩</button>
+        <div class="row" style="flex-wrap:wrap">
+          <button type="button" class="btn sm soft" id="btnExamDay2">初试第二天安排（待官方确认）</button>
+          <button type="button" class="btn sm soft" id="btnCalQuickScore">➕ 手动录入模考成绩</button>
+        </div>
       </div>
       <div class="grid-4">
         <div class="kpi-card"><div class="kpi-label" style="color:var(--math)">考研数学二</div><div class="kpi-val tabular">${stats.subDays.math} <span class="card-sub">/ ${stats.subTotal.math}</span></div></div>
@@ -108,6 +114,7 @@ export function renderCalendarPage(host, navigate) {
     navigate("today");
   }));
 
+  host.querySelector("#btnExamDay2").addEventListener("click", openExamDay2);
   host.querySelector("#btnCalQuickScore")?.addEventListener("click", () => {
     openModal({
       title: "➕ 录入模考 / 真题成绩",

@@ -1,22 +1,24 @@
-/* 28考研全周期打卡 (v1.0.0) · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
+/* 28考研全周期打卡 · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
 import { idbDelete, idbGetAll, idbPut, lsGet, lsSet } from "../core/storage.js";
-import { loadBuiltinPracticeIndex } from "../core/data-loader.js";
+import { loadBuiltinPracticeIndex, practiceIndexFailed } from "../core/data-loader.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { getItemLatestScore, openAutoGradeModal } from "../core/auto-grade.js";
+import { isPracticeExam, openPracticeExam, practiceExamButtons } from "./exams.js";
 import { openAiPromptBuilder } from "./ai-prompt.js";
 import { esc, fmtBytes, SUBJECT_META, uid } from "../core/utils.js";
 
 export const PRACTICE_CATS = [
   { id: "drill", label: "专题刷题" },
   { id: "paper", label: "练习试卷" },
-  { id: "note", label: "学习讲义 PDF" }
+  { id: "note", label: "学习讲义 PDF" },
+  { id: "audio", label: "听力音频" }
 ];
 
 const DONE_KEY = "kaoyan28_practice_done_v2";
 let uiState = { sub: "all", cat: "all", status: "all", q: "" };
 
-export async function listAllPracticeItems() {
-  const [builtin, local] = await Promise.all([loadBuiltinPracticeIndex(), idbGetAll("practice_files")]);
+export async function listAllPracticeItems(options) {
+  const [builtin, local] = await Promise.all([loadBuiltinPracticeIndex(options), idbGetAll("practice_files")]);
   const doneMap = lsGet(DONE_KEY, {});
   const merged = [
     ...builtin.map(x => Object.assign({ source: "builtin" }, x, { done: Boolean(doneMap[x.id]) })),
@@ -32,24 +34,69 @@ export function togglePracticeDone(id, done) {
   lsSet(DONE_KEY, map);
 }
 
-export async function openPracticeItem(item) {
+const AUDIO_EXT = /\.(?:mp3|aac|m4a|wav|ogg|opus|flac)$/i;
+const IMAGE_EXT = /\.(?:png|jpe?g|webp|gif|avif|bmp|svg)$/i;
+const TEXT_EXT = /\.(?:txt|md)$/i;
+let closeMedia;
+
+function mediaType(item) {
+  const mime = (item.mime || "").toLowerCase();
+  const name = (item.name || item.url || "").split("?")[0];
+  if (mime === "application/pdf" || /\.pdf$/i.test(name)) return "pdf";
+  if (mime.startsWith("audio/") || AUDIO_EXT.test(name)) return "audio";
+  if (mime.startsWith("text/") || TEXT_EXT.test(name)) return "text";
+  if (mime.startsWith("image/") || IMAGE_EXT.test(name)) return "image";
+  return "";
+}
+
+export function closePracticeMedia() {
+  closeMedia?.();
+}
+
+export function filterPracticeSubject(subject) {
+  uiState = { sub: subject, cat: "all", status: "all", q: "" };
+}
+
+export async function openPracticeItem(item, rerender) {
   if (!item) return;
-  const isPdf = (item.mime || "").includes("pdf") || /\.pdf$/i.test(item.name || item.url || "");
-  if (isPdf) {
-    await openPdfReader({
-      src: item.url || "",
-      blob: item.blob || null,
-      title: item.title || item.name || "PDF 文档",
-      pdfKey: "practice::" + item.id
-    });
-  } else {
-    const src = item.url || (item.blob ? URL.createObjectURL(item.blob) : "");
-    openModal({
-      title: item.title || item.name || "图片预览",
-      wide: true,
-      bodyHtml: `<div style="text-align:center"><img src="${esc(src)}" style="max-width:100%;border-radius:10px" alt="题目图片" /></div>`
-    });
+  closePracticeMedia();
+  if (isPracticeExam(item)) return openPracticeExam(item, "paper", rerender);
+  const type = mediaType(item);
+  const title = item.title || item.name || "练习资料";
+  if (type === "pdf") {
+    return openPdfReader({ src: item.url || "", blob: item.blob || null, title, pdfKey: "practice::" + item.id });
   }
+  if (!type || (!item.url && !item.blob)) return showToast("文件格式不受支持或资料不可用");
+
+  const objectUrl = !item.url && URL.createObjectURL(item.blob);
+  const src = esc(item.url || objectUrl);
+  const player = type === "audio";
+  let audio;
+  const modal = openModal({
+    title,
+    wide: true,
+    bodyHtml: player
+      ? `<audio controls preload="metadata" style="width:100%" src="${src}"></audio>
+        <p class="card-sub">${item.matchingStatus === "unverified" ? "按音频套号使用，与听力试题或年份的对应关系待核对。" : ""}</p>
+        <p class="card-sub" data-media-error hidden>无法播放。请检查网络、文件是否存在，或使用支持该格式的播放器。</p>`
+      : type === "image"
+        ? `<img src="${src}" style="display:block;max-width:100%;margin:auto" alt="题目图片" />`
+        : `<a class="btn" href="${src}" download>下载原始文本</a>`,
+    onMount(wrap) {
+      audio = wrap.querySelector("audio");
+      audio?.addEventListener("error", () => { wrap.querySelector("[data-media-error]").hidden = false; });
+    },
+    onClose() {
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      closeMedia = null;
+    }
+  });
+  closeMedia = modal.close;
 }
 
 export function autoClassifyFile(filename, fallbackSub, fallbackCat) {
@@ -71,15 +118,15 @@ export async function batchImportPracticeFiles(files, subject, category) {
   const arr = Array.from(files || []);
   let ok = 0;
   for (const f of arr) {
-    if (!f) continue;
+    if (!f || !mediaType({ name: f.name, mime: f.type })) continue;
     const cls = autoClassifyFile(f.name, subject, category);
     const rec = {
       id: uid("pf"),
       title: f.name.replace(/\.[^.]+$/, ""),
       name: f.name,
       subject: cls.subject,
-      category: cls.category,
-      mime: f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : "image/png"),
+      category: mediaType({ name: f.name, mime: f.type }) === "audio" ? "audio" : cls.category,
+      mime: f.type,
       size: f.size || 0,
       blob: f,
       createdAt: Date.now()
@@ -94,7 +141,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
   const items = await listAllPracticeItems();
   const filtered = items.filter(it => {
     if (uiState.sub !== "all" && it.subject !== uiState.sub) return false;
-    if (uiState.cat !== "all" && it.category !== uiState.cat) return false;
+    if (uiState.cat !== "all" && (mediaType(it) === "audio" ? "audio" : it.category) !== uiState.cat) return false;
     if (uiState.status === "todo" && it.done) return false;
     if (uiState.status === "done" && !it.done) return false;
     if (uiState.q && !`${it.title} ${it.name}`.toLowerCase().includes(uiState.q.toLowerCase())) return false;
@@ -106,7 +153,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
       <div class="card-hd">
         <div>
           <h2 class="card-title">📂 我的自由练习库</h2>
-          <p class="card-sub">独立于 180 套正式考卷 · 支持批量拖拽/多选 PDF 或图片，支持首页「临时换任务」按分类挑选，点开直接站内批注阅读</p>
+          <p class="card-sub">独立于 180 套正式考卷 · 支持批量拖拽/多选 PDF、图片或听力，支持首页「临时换任务」按分类挑选，点开直接站内批注阅读</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <button id="btnOpenAiPrompt" type="button" class="btn sm soft">✨ AI 出题/模板提示词</button>
@@ -115,6 +162,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
         </div>
       </div>
 
+      ${practiceIndexFailed ? '<p class="card-sub" role="status">内置资料暂时无法加载，本机资料仍可用。 <button class="btn sm" id="btnRetryPracticeIndex" type="button">重试</button></p>' : ""}
       <div id="practiceDropZone" style="border:2px dashed var(--border-strong);border-radius:14px;padding:14px;background:var(--bg-subtle);display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px">
         <select id="impSub" class="select">
           <option value="math">考研数学二</option>
@@ -127,10 +175,10 @@ export async function renderPracticePage(host, onBadgeRefresh) {
           ${PRACTICE_CATS.map(c => `<option value="${c.id}">${c.label}</option>`).join("")}
         </select>
         <label class="btn pri">
-          ⬆️ 批量选择 PDF / 图片
-          <input id="impFileInput" type="file" multiple accept=".pdf,image/*" class="hidden" />
+          ⬆️ 批量选择资料
+          <input id="impFileInput" type="file" multiple accept=".pdf,image/*,audio/*,.aac,.txt,.md" class="hidden" />
         </label>
-        <span class="card-sub">也可直接把多个文件拖进此虚线框，或日后发压缩包让我内置进 <code>practice-vault/</code></span>
+        <span class="card-sub">也可直接把多个文件拖进此虚线框</span>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
@@ -155,24 +203,31 @@ export async function renderPracticePage(host, onBadgeRefresh) {
       <div class="task-list">
         ${filtered.length ? filtered.map(it => {
           const sm = SUBJECT_META[it.subject] || SUBJECT_META.general;
-          const cm = PRACTICE_CATS.find(c => c.id === it.category) || PRACTICE_CATS[0];
+          const type = mediaType(it);
+          const exam = isPracticeExam(it);
+          const cm = PRACTICE_CATS.find(c => c.id === (type === "audio" ? "audio" : it.category)) || PRACTICE_CATS[0];
           const scored = getItemLatestScore(it.id);
           return `
-            <div class="task-card sub-${esc(it.subject)} ${it.done ? "is-done" : ""}">
-              <div class="task-top" style="align-items:center">
+            <div data-practice-id="${esc(it.id)}" class="task-card sub-${esc(it.subject)} ${it.done ? "is-done" : ""}">
+              <div class="task-top practice-item-top" style="align-items:center">
                 <input type="checkbox" class="task-check" data-pdone="${esc(it.id)}" ${it.done ? "checked" : ""} />
                 <div style="flex:1;min-width:0">
                   <div class="task-title">${esc(it.title)}</div>
                   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center">
                     <span class="badge ${esc(it.subject)}">${sm.short}</span>
                     <span class="badge">${cm.label}</span>
-                    ${scored?.score != null ? `<span class="badge ok tabular">得分 ${scored.score}/${scored.maxScore}</span>` : ""}
+                    ${exam ? `<span class="badge">${it.totalScore} 分 · 180 分钟</span>` : ""}
+                    ${!exam && scored?.score != null ? `<span class="badge ok tabular">得分 ${scored.score}/${scored.maxScore}</span>` : ""}
                     <span class="card-sub">${it.source === "builtin" ? "内置库" : fmtBytes(it.size)}</span>
                   </div>
                 </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
-                  <button type="button" class="btn sm pri" data-popen="${esc(it.id)}">📖 阅读/批注</button>
-                  <button type="button" class="btn sm soft" data-pgrade="${esc(it.id)}">✨ 打分</button>
+                <div class="practice-item-actions" style="display:flex;gap:6px;flex-wrap:wrap">
+                  ${exam ? practiceExamButtons(it) : `
+                    <button type="button" class="btn sm pri" data-popen="${esc(it.id)}">${type === "audio" ? "▶ 播放听力" : type === "text" ? "查看文本" : "📖 阅读/批注"}</button>
+                    ${type === "pdf" || type === "image" ? `<button type="button" class="btn sm soft" data-pgrade="${esc(it.id)}">✨ 打分</button>` : ""}
+                    ${it.textUrl ? `<a class="btn sm" href="${esc(it.textUrl)}" download>TXT</a>` : ""}
+                    ${it.markdownUrl ? `<a class="btn sm" href="${esc(it.markdownUrl)}" download>Markdown</a>` : ""}
+                  `}
                   ${it.source === "local" ? `<button type="button" class="btn sm" data-pedit="${esc(it.id)}">✏️ 修改</button><button type="button" class="btn sm danger" data-pdel="${esc(it.id)}">删除</button>` : ""}
                 </div>
               </div>
@@ -231,6 +286,19 @@ export async function renderPracticePage(host, onBadgeRefresh) {
   `;
 
   const rerender = () => { if (onBadgeRefresh) onBadgeRefresh(); renderPracticePage(host, onBadgeRefresh); };
+  host.querySelector("#btnRetryPracticeIndex")?.addEventListener("click", async e => {
+    e.currentTarget.disabled = true;
+    await loadBuiltinPracticeIndex({ retry: true });
+    if (host.querySelector("#btnRetryPracticeIndex")) rerender();
+  });
+  for (const [attr, action] of [["data-open-paper", "paper"], ["data-open-ans", "answer"], ["data-score", "grade"]]) {
+    host.querySelectorAll(`[${attr}]`).forEach(button => {
+      button.addEventListener("click", () => {
+        const id = button.closest("[data-practice-id]").dataset.practiceId;
+        openPracticeExam(items.find(item => item.id === id), action, rerender);
+      });
+    });
+  }
   host.querySelector("#btnOpenAiPrompt").addEventListener("click", openAiPromptBuilder);
   host.querySelector("#btnPracticeAutoGrade").addEventListener("click", () => openAutoGradeModal({ onScored: rerender }));
   host.querySelector("#btnGuideAiPrompt")?.addEventListener("click", openAiPromptBuilder);
@@ -240,6 +308,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
     const cat = host.querySelector("#impCat").value;
     const n = await batchImportPracticeFiles(fileList, sub, cat);
     if (n) { showToast(`已批量导入 ${n} 份文件`); rerender(); }
+    else if (fileList.length) showToast("可导入 PDF、图片、音频或文本文件");
   };
   host.querySelector("#impFileInput").addEventListener("change", e => handleFiles(e.target.files));
   const dz = host.querySelector("#practiceDropZone");

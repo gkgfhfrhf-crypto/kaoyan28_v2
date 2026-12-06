@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 纯离线专注白噪音 & 考场轻铃引擎（Web Audio API 实时合成，零外部音频文件） */
+/* 28考研全周期打卡 · 纯离线专注白噪音 & 考场轻铃引擎（Web Audio API 实时合成，零外部音频文件） */
 
 let ctx = null;
 let noiseNode = null;

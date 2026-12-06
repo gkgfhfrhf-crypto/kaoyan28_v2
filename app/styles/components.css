@@ -298,12 +298,13 @@ html.dark .vocab-sense-core { background: rgba(245, 158, 11, 0.28); color: #fef0
 }
 .pdf-scroll-area {
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center;
   gap: 16px;
 }
 .pdf-page-wrap {
@@ -1379,4 +1380,50 @@ html.dark .amb-chip.is-active { background: rgba(14, 165, 233, 0.24); color: #7d
 @media (max-width: 960px) { .icon-btn.mobile-only { display: inline-grid; place-items: center; } }
 .hidden, .mini-timer-pill.hidden, .dropdown-menu.hidden, .sidebar-backdrop.hidden, .pdf-scratch.hidden, .pdf-trans-bar.hidden, .fs-cd-overlay.hidden, .split-drawer.hidden, .focus-affair-active.hidden {
   display: none;
+}
+
+
+.notes-workspace { grid-template-columns: 260px minmax(0, 1fr); }
+.practice-item-top .task-title { overflow-wrap: anywhere; }
+
+@media (max-width: 680px) {
+  .notes-workspace { grid-template-columns: minmax(0, 1fr); }
+  .practice-item-top { flex-wrap: wrap; }
+  .practice-item-actions { flex-basis: 100%; }
+}
+
+/* Layers mounted in the same root paint in opening order. */
+#modalRoot > .modal-backdrop,
+#modalRoot > .pdf-overlay,
+#modalRoot > .kt-map-overlay { z-index: var(--z-pdf); }
+
+.modal-bd { min-width: 0; min-height: 0; overflow-wrap: anywhere; }
+.modal-ft { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .modal-backdrop { padding: 10px; }
+  .modal-box { max-height: 94dvh; }
+  .modal-hd, .modal-bd, .modal-ft { padding-inline: 12px; }
+}
+
+@media print {
+  body:has(#dailyGuidePrint) { background: white; }
+  body:has(#dailyGuidePrint) > :not(#modalRoot),
+  #modalRoot:has(#dailyGuidePrint) > :not(:last-child),
+  .modal-box:has(#dailyGuidePrint) > :not(.modal-bd) { display: none !important; }
+  .modal-backdrop:has(#dailyGuidePrint),
+  .modal-box:has(#dailyGuidePrint),
+  .modal-box:has(#dailyGuidePrint) .modal-bd {
+    position: static;
+    display: block;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    background: white;
+    color: black;
+    border: 0;
+    box-shadow: none;
+  }
+  #dailyGuidePrint { padding: 9mm 12mm; }
+  #dailyGuidePrint li { break-inside: avoid; }
 }

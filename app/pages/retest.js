@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 复试电路（初试结束前点击仅弹出锁定提示弹窗，初试结束后自动解锁 18 章刷题） */
+/* 28考研全周期打卡 · 复试电路（初试结束前点击仅弹出锁定提示弹窗，初试结束后自动解锁 18 章刷题） */
 import { lsGet, lsSet, RETEST_GATE_KEY, RETEST_STATE_KEY } from "../core/storage.js";
 import { openModal } from "../core/modal.js";
 import { esc } from "../core/utils.js";

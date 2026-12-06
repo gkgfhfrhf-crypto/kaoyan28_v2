@@ -1,4 +1,5 @@
-/* 28考研全周期打卡 (v1.0.0) · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
+import { filterPracticeSubject } from "./practice.js";
+/* 28考研全周期打卡 · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
 import { ensureSignalPages } from "../core/data-loader.js";
 import { getEffectiveTasks, idbDelete, idbGetAll, idbPut, SCHEDULE_DAYS, store } from "../core/storage.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
@@ -112,6 +113,7 @@ export async function renderSubjectPage(host, subId, navigate) {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${subId === "english" ? `<button type="button" class="btn sm pri" id="btnGoVocabCenter">📚 6026 单词中心</button>` : ""}
+          ${subId === "english" ? `<button type="button" class="btn sm soft" id="btnGoEnglishPractice">英语专项与听力</button>` : ""}
           ${subId === "signal" ? `<button type="button" class="btn sm pri" id="btnOpenSigPages">💠 浏览 844 高清讲义图库</button>` : ""}
           ${nextUndone ? `<button type="button" class="btn sm soft" data-jump-day="${nextUndone.date}">跳至下一场 (${nextUndone.date.slice(5)}) →</button>` : ""}
         </div>
@@ -150,6 +152,10 @@ export async function renderSubjectPage(host, subId, navigate) {
   `;
 
   const body = host.querySelector("#subBodyHost");
+  host.querySelector("#btnGoEnglishPractice")?.addEventListener("click", () => {
+    filterPracticeSubject("english");
+    navigate("practice");
+  });
   host.querySelector("#btnGoVocabCenter")?.addEventListener("click", () => navigate("vocab"));
   host.querySelectorAll("[data-etab]").forEach(b => b.addEventListener("click", () => { engTab = b.dataset.etab; renderSubjectPage(host, subId, navigate); }));
 
@@ -507,12 +513,59 @@ export async function renderSubjectPage(host, subId, navigate) {
   }));
 
   host.querySelector("#btnOpenSigPages")?.addEventListener("click", async () => {
-    const pages = await ensureSignalPages();
-    const keys = Object.keys(pages).slice(0, 24);
+    let keys;
+    let pages;
+    const button = host.querySelector("#btnOpenSigPages");
+    button.disabled = true;
+    try {
+      pages = await ensureSignalPages();
+      keys = Object.keys(pages);
+      if (!keys.length) throw new Error("暂无讲义");
+    } catch {
+      return showToast("844 讲义暂时无法加载，请检查网络后重试。");
+    } finally {
+      button.disabled = false;
+    }
+    if (!host.isConnected) return;
+    const pageSize = 12;
+    const sections = [
+      { key: "main_", label: "主讲义" },
+      { key: "supp_", label: "补充讲义" }
+    ];
     openModal({
-      title: "💠 西大 844 信号高清讲义图库（预览前 24 页）",
+      title: `💠 西大 844 信号高清讲义图库 · 共 ${keys.length} 页`,
       wide: true,
-      bodyHtml: `<div style="display:flex;flex-direction:column;gap:12px">${keys.map(k => `<img src="${pages[k]}" style="width:100%;border-radius:8px;border:1px solid var(--border)" alt="${esc(k)}" />`).join("")}</div>`
+      bodyHtml: `<div class="row" style="flex-wrap:wrap;margin-bottom:10px">
+        <label>资料 <select class="select" id="sigGallerySection">
+          ${sections.map(({ key, label }) => `<option value="${key}">${label}</option>`).join("")}
+        </select></label>
+        <button type="button" class="btn sm" id="sigGalleryPrev">上一组</button>
+        <button type="button" class="btn sm" id="sigGalleryNext">下一组</button>
+        <span class="card-sub" id="sigGalleryRange" aria-live="polite"></span>
+      </div>
+      <div id="sigGalleryImages" style="display:flex;flex-direction:column;gap:12px"></div>`,
+      onMount(wrap) {
+        const selector = wrap.querySelector("#sigGallerySection");
+        const previous = wrap.querySelector("#sigGalleryPrev");
+        const next = wrap.querySelector("#sigGalleryNext");
+        const range = wrap.querySelector("#sigGalleryRange");
+        const grid = wrap.querySelector("#sigGalleryImages");
+        let start = 0;
+        const render = () => {
+          const current = keys.filter(key => key.startsWith(selector.value));
+          const label = sections.find(section => section.key === selector.value).label;
+          const group = current.slice(start, start + pageSize);
+          range.textContent = group.length ? `第 ${start + 1}–${start + group.length} 页 / ${current.length} 页` : "暂无页面";
+          previous.disabled = start === 0;
+          next.disabled = start + pageSize >= current.length;
+          grid.innerHTML = group.map((key, i) => `<img src="${esc(pages[key])}" loading="lazy" style="width:100%;border-radius:8px;border:1px solid var(--border)" alt="${label}第 ${start + i + 1} 页" />`).join("");
+          wrap.querySelector(".modal-bd").scrollTop = 0;
+        };
+        selector.addEventListener("change", () => { start = 0; render(); });
+        previous.addEventListener("click", () => { start -= pageSize; render(); });
+        next.addEventListener("click", () => { start += pageSize; render(); });
+        render();
+      }
     });
   });
   host.querySelectorAll("[data-jump-day]").forEach(b => b.addEventListener("click", () => {

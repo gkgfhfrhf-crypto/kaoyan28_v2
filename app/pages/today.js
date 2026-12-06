@@ -1,7 +1,9 @@
-/* 28考研全周期打卡 (v1.0.0) · 今日打卡主页（左任务时间轴 + 休整日/顺延助手 + PDF书架 + 右迷你月历与里程碑） */
-import { addDays, daysUntil, esc, EXAM_DATE, SUBJECT_META, todayIso } from "../core/utils.js";
+/* 28考研全周期打卡 · 今日打卡主页（左任务时间轴 + 休整日/顺延助手 + PDF书架 + 右迷你月历与里程碑） */
+import { addDays, daysUntil, esc, EXAM_DATE, SUBJECT_META, todayIso, uid } from "../core/utils.js";
 import { computeOverviewStats, getDailyVocabPlan, getEffectiveTasks, SCHEDULE_DAYS, SCHEDULE_MAP, store } from "../core/storage.js";
-import { openModal, openPdfReader, showToast } from "../core/modal.js";
+import { openModal, showToast } from "../core/modal.js";
+import { openDailyStudyGuide, openExamDay2 } from "./study-guide.js";
+import { focusExamRoute } from "./exams.js";
 import { timerEngine } from "../core/timer.js";
 import {
   CD_MODE_LABELS, CD_MODES, computeSlotCountdown, createHourglass,
@@ -9,6 +11,7 @@ import {
   getRangeDurationMinutes, openExamCountdownFullscreen, parseTimeRanges,
   saveExamCountdownPref, setHourglassState
 } from "../core/effects.js";
+import { openDailyVocabPdf, openDailyVocabSession } from "./vocab.js";
 import { batchImportPracticeFiles, listAllPracticeItems, openPracticeItem, PRACTICE_CATS } from "./practice.js";
 
 let miniCalYear = null;
@@ -108,8 +111,7 @@ export async function renderTodayPage(host, navigate) {
     lastSyncedDate = date;
   }
 
-  const allPractice = await listAllPracticeItems();
-  const shelfItems = allPractice.slice(0, 6);
+  const practiceItems = listAllPracticeItems();
   const upcomingMilestones = SCHEDULE_DAYS.filter(d => d.milestone && d.date >= date).slice(0, 4);
   const nextDateIso = addDays(date, 1);
   const nextDay = SCHEDULE_MAP[nextDateIso] || null;
@@ -123,9 +125,9 @@ export async function renderTodayPage(host, navigate) {
   for (let i = 0; i < firstDow; i++) calCells += `<div></div>`;
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${miniCalYear}-${String(miniCalMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const rec = SCHEDULE_MAP[iso];
-    const hasMathEx = rec?.tasks.some(t => t.id === "math" && t.is_exam);
-    const hasSigEx = rec?.tasks.some(t => t.id === "signal" && t.is_exam);
+    const listed = SCHEDULE_MAP[iso] ? getEffectiveTasks(iso) : [];
+    const hasMathEx = listed.some(t => (t.subKey || t.id) === "math" && t.is_exam);
+    const hasSigEx = listed.some(t => (t.subKey || t.id) === "signal" && t.is_exam);
     const hasDone = Object.values(store.state.checkins[iso] || {}).some(v => v?.done);
     calCells += `
       <button type="button" class="side-cal-cell ${iso === date ? "is-selected" : ""} ${iso === todayStr ? "is-today" : ""}" data-cal-iso="${iso}">
@@ -142,6 +144,7 @@ export async function renderTodayPage(host, navigate) {
   const cdPref = getExamCountdownPref();
 
   host.innerHTML = `
+    ${date === EXAM_DATE ? `<div class="card"><button type="button" class="btn sm soft" data-show-exam-day2>初试第二天安排（待官方确认）</button></div>` : ""}
     <!-- 顶部初试实时粒子沙漏倒计时横幅（还原原版经典视觉） -->
     <div id="topCountdownCard" class="top-countdown-card">
       <div class="cd-inline-pair">
@@ -240,11 +243,12 @@ export async function renderTodayPage(host, navigate) {
                     ${!done && t.time_range ? `<div class="task-live-pill tabular" data-task-live="${esc(t.id)}"><span class="task-live-hg"></span><span class="task-live-txt">--:--:--</span></div>` : ""}
                   </div>
                   <div class="task-actions">
+                    <button type="button" class="btn sm" data-guide-task="${esc(t.id)}">📄 今日学习指南 PDF</button>
                     ${!done ? `<button type="button" class="btn sm soft" data-start-task-timer="${durMin}" data-task-id-ref="${esc(t.id)}" data-task-sub="${esc(t.subject || "任务")}" data-task-range="${esc(t.time_range || "")}" data-task-title="${esc(t.title)}">⏱️ 开始计时（${durMin}分）</button>` : ""}
                     ${isVocabTask ? `<button type="button" class="btn sm soft" data-go-vocab="1">📚 背今日四单元</button><button type="button" class="btn sm soft" data-open-vocab-pdf="${esc(vocabPlan.pdfUrl)}">📄 当天重点 PDF</button>` : ""}
                     ${t.id === "signal" && !t.practiceId ? `<button type="button" class="btn sm soft" data-go-route="subject:signal">💠 844 讲义</button>` : ""}
                     ${t.practiceId ? `<button type="button" class="btn sm pri" data-open-prac="${esc(t.practiceId)}">📖 打开练习 PDF</button>` : ""}
-                    ${t.is_exam ? `<button type="button" class="btn sm soft" data-go-route="exams">📝 去考卷页</button>` : ""}
+                    ${t.is_exam ? `<button type="button" class="btn sm soft" data-go-exam="${esc(t.vault_orig_key || `${date}__${t.id}`)}">📝 去考卷页</button>` : ""}
                     ${t._swappedFrom ? `<button type="button" class="btn sm" data-restore-swap="${esc(t.id)}">↩️ 恢复原计划</button>` : (!t._isCustom && !t.is_exam ? `<button type="button" class="btn sm" data-swap-task="${esc(t.id)}">🔀 临时换任务</button>` : "")}
                     ${t._isCustom ? `<button type="button" class="btn sm ghost" data-del-custom="${esc(t.id)}">删除</button>` : ""}
                   </div>
@@ -280,23 +284,10 @@ export async function renderTodayPage(host, navigate) {
                 + 放入PDF
                 <input id="shelfPdfUpload" type="file" multiple accept=".pdf" class="hidden" />
               </label>
-              <button type="button" class="btn sm soft" data-go-route="practice">全部资料（${allPractice.length}）→</button>
+              <button type="button" class="btn sm soft" id="btnShelfAll" data-go-route="practice">全部资料 →</button>
             </div>
           </div>
-          ${shelfItems.length ? `
-            <div class="shelf-grid">
-              ${shelfItems.map(it => `
-                <button type="button" class="shelf-item-btn" data-open-prac="${esc(it.id)}">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">📄 ${esc(it.title)}</span>
-                  <span class="badge ${esc(it.subject)}">${SUBJECT_META[it.subject]?.short || "PDF"}</span>
-                </button>
-              `).join("")}
-            </div>
-          ` : `
-            <label for="shelfPdfUpload" class="shelf-empty-box">
-              <span>📂 书架还是空的 — 点击「+ 放入PDF」把常看讲义或真题放进来，随时在首页一键打开批注</span>
-            </label>
-          `}
+          <div id="todayShelfItems" class="card-sub" aria-live="polite">正在读取书架…</div>
         </div>
 
         <!-- 明日安排预告 -->
@@ -359,6 +350,8 @@ export async function renderTodayPage(host, navigate) {
       </aside>
     </div>
   `;
+
+  if (!host.isConnected) return;
 
   // 挂载顶部粒子沙漏 + 每个任务的实时倒计时粒子沙漏
   if (todayTickTimer) { clearInterval(todayTickTimer); todayTickTimer = null; }
@@ -444,13 +437,56 @@ export async function renderTodayPage(host, navigate) {
   host.querySelectorAll("[data-jump-date]").forEach(b => b.addEventListener("click", () => { store.setDate(b.dataset.jumpDate); rerender(); }));
 
   host.querySelectorAll("[data-chk-task]").forEach(c => c.addEventListener("change", () => { store.toggleTask(date, c.dataset.chkTask, c.checked); rerender(); }));
-  host.querySelectorAll("[data-go-route]").forEach(b => b.addEventListener("click", () => navigate(b.dataset.goRoute)));
-  host.querySelectorAll("[data-go-vocab]").forEach(b => b.addEventListener("click", () => navigate("vocab")));
-  host.querySelectorAll("[data-open-vocab-pdf]").forEach(b => b.addEventListener("click", () => openPdfReader({ src: b.dataset.openVocabPdf, title: `${date} 重点单词 PDF`, pdfKey: "vocab::" + date })));
-  host.querySelectorAll("[data-open-prac]").forEach(b => b.addEventListener("click", () => {
-    const it = allPractice.find(x => x.id === b.dataset.openPrac);
-    if (it) openPracticeItem(it);
+  host.querySelector("[data-show-exam-day2]")?.addEventListener("click", openExamDay2);
+  host.querySelectorAll("[data-guide-task]").forEach(button => button.addEventListener("click", () => {
+    const task = tasks.find(entry => entry.id === button.dataset.guideTask);
+    if (task) openDailyStudyGuide(date, task);
   }));
+  host.querySelectorAll("[data-go-exam]").forEach(b => b.addEventListener("click", () => navigate(focusExamRoute(b.dataset.goExam))));
+  host.querySelectorAll("[data-go-route]").forEach(b => b.addEventListener("click", () => navigate(b.dataset.goRoute)));
+  host.querySelectorAll("[data-go-vocab]").forEach(b => b.addEventListener("click", () => {
+    openDailyVocabSession();
+    navigate("vocab");
+  }));
+  host.querySelectorAll("[data-open-vocab-pdf]").forEach(b => b.addEventListener("click", () => openDailyVocabPdf(date)));
+  const shelf = host.querySelector("#todayShelfItems");
+  const shelfAll = host.querySelector("#btnShelfAll");
+  practiceItems.then(items => {
+    if (!shelf.isConnected) return;
+    const shelfItems = items.filter(item => item.mime === "application/pdf" ||
+      /\.pdf$/i.test(item.name || item.url || "")).slice(0, 6);
+    shelfAll.textContent = `全部资料（${items.length}）→`;
+    shelf.innerHTML = shelfItems.length ? `
+            <div class="shelf-grid">
+              ${shelfItems.map(it => `
+                <button type="button" class="shelf-item-btn" data-open-prac="${esc(it.id)}">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">📄 ${esc(it.title)}</span>
+                  <span class="badge ${esc(it.subject)}">${SUBJECT_META[it.subject]?.short || "PDF"}</span>
+                </button>
+              `).join("")}
+            </div>
+          ` : `
+            <label for="shelfPdfUpload" class="shelf-empty-box">
+              <span>📂 书架还是空的 — 点击「+ 放入PDF」把常看讲义或真题放进来，随时在首页一键打开批注</span>
+            </label>
+          `;
+  });
+  const openPractice = async event => {
+    const button = event.target.closest("[data-open-prac]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      const items = await practiceItems;
+      if (!button.isConnected) return;
+      const item = items.find(entry => entry.id === button.dataset.openPrac);
+      if (item) await openPracticeItem(item);
+      else showToast("这份练习资料暂时无法打开。");
+    } finally {
+      button.disabled = false;
+    }
+  };
+  shelf.addEventListener("click", openPractice);
+  host.querySelectorAll("[data-open-prac]").forEach(button => button.addEventListener("click", openPractice));
   host.querySelectorAll("[data-swap-task]").forEach(b => b.addEventListener("click", () => {
     const t = tasks.find(x => x.id === b.dataset.swapTask);
     if (t) openSwapTaskModal(date, t, rerender);
@@ -469,9 +505,20 @@ export async function renderTodayPage(host, navigate) {
     if (!SCHEDULE_MAP[nextIso]) return showToast("已是最后一天");
     const nextArr = (store.state.customTasks[nextIso] ||= []);
     const skipped = (store.state.skippedTasks[date] ||= []);
+    const movedCustom = new Set(undone.filter(task => task._isCustom).map(task => task.id));
+    if (movedCustom.size) {
+      store.state.customTasks[date] = (store.state.customTasks[date] || [])
+        .filter(task => !movedCustom.has(task.id));
+    }
     for (const t of undone) {
       if (!t._isCustom && !skipped.includes(t.id)) skipped.push(t.id);
-      nextArr.push(Object.assign({}, t, { id: `${t.id}_post_${Date.now()}`, title: `${t.title}（原 ${date.slice(5)} 顺延）` }));
+      const id = t._isCustom ? t.id : uid(t.id + "_post");
+      const { _isCustom, ...task } = t;
+      nextArr.push({ ...task, id, title: `${t.title}（原 ${date.slice(5)} 顺延）` });
+      if (ck[t.id]?.note) {
+        const nextChecks = (store.state.checkins[nextIso] ||= {});
+        nextChecks[id] ||= { note: ck[t.id].note };
+      }
     }
     store.save();
     showToast(`已将 ${undone.length} 项未完成任务顺延至 ${nextIso}`);

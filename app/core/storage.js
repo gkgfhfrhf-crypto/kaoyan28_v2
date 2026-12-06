@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 统一状态中心（内置计划 / AI重排覆盖 / 双向改期联动 / 本地持久化） */
+/* 28考研全周期打卡 · 统一状态中心（内置计划 / AI重排覆盖 / 双向改期联动 / 本地持久化） */
 import { todayIso } from "./utils.js";
 
 export const STORAGE_KEY = "kaoyan28_tracker_v1";
@@ -11,6 +11,7 @@ export const RESCHED_KEY = "kaoyan28_v152_rescheduled";
 export const UNSEALED_KEY = "kaoyan28_v152_unsealed";
 export const RETEST_GATE_KEY = "kaoyan28_retest_gate_v94";
 export const RETEST_STATE_KEY = "kaoyan28_retest_v68";
+export const EXAM_DAY2_KEY = "kaoyan28_exam_day2_v200";
 export const PLAN_OVERRIDE_KEY = "kaoyan28_plan_override_v1";
 
 const DEFAULT_TARGETS = { math: 125, signal: 130, english: 75, politics: 75 };
@@ -36,11 +37,38 @@ export function lsSet(key, val) {
 export const SCHEDULE_DAYS = [];
 export const SCHEDULE_MAP = Object.create(null);
 
+function isPlanDate(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(date + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
+export function validatePlan(days) {
+  if (!Array.isArray(days) || !days.length) throw new Error("计划需要至少一个日期");
+  const dates = new Set();
+  for (const [index, day] of days.entries()) {
+    if (!isPlanDate(day?.date) || !Array.isArray(day.tasks)) {
+      throw new Error(`第 ${index + 1} 天的日期或任务列表无效`);
+    }
+    if (dates.has(day.date)) throw new Error(`日期重复：${day.date}`);
+    dates.add(day.date);
+    if (day.tasks.some(task => !task || typeof task.id !== "string" || !task.id.trim() ||
+        typeof task.title !== "string" || !task.title.trim())) {
+      throw new Error(`${day.date} 存在缺少编号或标题的任务`);
+    }
+    if (new Set(day.tasks.map(task => task.id)).size !== day.tasks.length) {
+      throw new Error(`${day.date} 存在重复任务编号`);
+    }
+  }
+  return [...days].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function rebuildScheduleIndex() {
   const override = lsGet(PLAN_OVERRIDE_KEY, null);
-  const src = Array.isArray(override) && override.length > 0
-    ? override
-    : (Array.isArray(window.SCHEDULE_DATA) ? window.SCHEDULE_DATA : []);
+  let src = Array.isArray(window.SCHEDULE_DATA) ? window.SCHEDULE_DATA : [];
+  if (Array.isArray(override) && override.length) {
+    try { src = validatePlan(override); } catch { /* Keep the imported data available for correction. */ }
+  }
   SCHEDULE_DAYS.length = 0;
   for (const k of Object.keys(SCHEDULE_MAP)) delete SCHEDULE_MAP[k];
   for (const d of src) {
@@ -57,18 +85,15 @@ export function hasCustomPlanOverride() {
 }
 
 export function applyPlanOverride(days) {
-  if (!Array.isArray(days) || !days.length || !days[0]?.date || !Array.isArray(days[0]?.tasks)) {
-    throw new Error("计划文件格式无效：需为包含 date 与 tasks 数组的 JSON 列表");
-  }
-  lsSet(PLAN_OVERRIDE_KEY, days);
+  lsSet(PLAN_OVERRIDE_KEY, validatePlan(days));
   rebuildScheduleIndex();
-  store.emit();
+  store.reconcileSelectedDate();
 }
 
 export function resetPlanOverride() {
   try { localStorage.removeItem(PLAN_OVERRIDE_KEY); } catch (_) {}
   rebuildScheduleIndex();
-  store.emit();
+  store.reconcileSelectedDate();
 }
 
 // 每日四单元 6026 词库排期（自 2026-12-02 起 40 天一轮 160 单元循环）
@@ -82,7 +107,7 @@ export function getDailyVocabPlan(date) {
     end: start + 4,
     dayNo: (day % 40) + 1,
     round: Math.floor(day / 40) + 1,
-    pdfUrl: `./vocab-pdf-v7/day-${(day % 40) + 1}.pdf?v=1.0.0`
+    pdfUrl: `./assets/study/vocabulary/day-${(day % 40) + 1}.pdf`
   };
 }
 
@@ -96,6 +121,7 @@ function loadState() {
   const raw = lsGet(STORAGE_KEY, {});
   const s = raw && typeof raw === "object" ? raw : {};
   return {
+    ...s,
     selectedDate: SCHEDULE_MAP[s.selectedDate] ? s.selectedDate : clampInitialDate(),
     checkins: s.checkins && typeof s.checkins === "object" ? s.checkins : {},
     exams: s.exams && typeof s.exams === "object" ? s.exams : {},
@@ -115,9 +141,13 @@ export const store = {
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   emit() { for (const fn of this.listeners) try { fn(this.state); } catch (_) {} },
   reloadFromStorage() {
-    this.state = loadState();
     rebuildScheduleIndex();
+    this.state = loadState();
     this.emit();
+  },
+  reconcileSelectedDate() {
+    if (!SCHEDULE_MAP[this.state.selectedDate]) this.setDate(clampInitialDate());
+    else this.emit();
   },
   save(silentSync = false) {
     this.state.updatedAt = new Date().toISOString();
@@ -188,12 +218,15 @@ export function getEffectiveTasks(date) {
       const hit = d.tasks.find(x => x.is_exam && (x.vault_orig_key || `${d.date}__${x.id}`) === origKey);
       if (hit) { srcTask = hit; break; }
     }
-    if (!srcTask && Array.isArray(window.__V157_EXT_EXAMS__)) {
-      const hit = window.__V157_EXT_EXAMS__.find(x => `${x.date}__${x.task.id}` === origKey);
+    if (!srcTask && Array.isArray(window.__EXT_EXAMS__)) {
+      const hit = window.__EXT_EXAMS__.find(x => `${x.date}__${x.task.id}` === origKey);
       if (hit) srcTask = hit.task;
     }
     if (srcTask) {
+      const sameSubject = list.some(task => task.id === srcTask.id);
       list.push(Object.assign({}, srcTask, {
+        id: sameSubject ? `exam_${origKey}` : srcTask.id,
+        subKey: srcTask.subKey || srcTask.id,
         time_range: rs.timeRange || srcTask.time_range || "08:30-11:30",
         vault_orig_key: origKey,
         _rescheduled: true

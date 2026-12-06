@@ -1,6 +1,6 @@
 import { playExamBell } from "./audio.js";
 
-/* 28考研全周期打卡 (v1.0.0) · 专注计时器与任务专注引擎（含屏幕常亮 WakeLock、临时事务暂停与考场节点轻铃） */
+/* 28考研全周期打卡 · 专注计时器与任务专注引擎（含屏幕常亮 WakeLock、临时事务暂停与考场节点轻铃） */
 export const TIMER_PRESETS = [
   { id: "180m", minutes: 180, label: "3小时 (180m)", title: "3小时标准考卷", sec: 180 * 60, isWriting: false },
   { id: "120m", minutes: 120, label: "2小时 (120m)", title: "2小时专注计时", sec: 120 * 60, isWriting: false },

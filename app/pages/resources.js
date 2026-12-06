@@ -1,4 +1,5 @@
-/* 28考研全周期打卡 (v1.0.0) · 备考资料库（公式库 / 弹出式思维导图知识树 / 作文与政治 / 西大844大纲 / 每日10题） */
+/* 28考研全周期打卡 · 备考资料库（公式库 / 弹出式思维导图知识树 / 作文与政治 / 西大844大纲 / 每日10题） */
+import { mountDialog } from "../core/modal.js";
 import { ensureKnowledgeData, ensureVocabData } from "../core/data-loader.js";
 import { KNOWLEDGE_TREES } from "../core/knowledge-trees.js";
 import { lsGet, lsSet, TREE_MASTERY_KEY } from "../core/storage.js";
@@ -15,8 +16,6 @@ let rState = { tab: "formulas", fSub: "all", fQ: "", tSub: "signal", tQ: "", mTa
 
 /* ==================== 弹出式真·可视化思维导图知识树页面 ==================== */
 function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
-  const rootEl = document.getElementById("modalRoot");
-  if (!rootEl) return;
 
   // 组装思维导图分支：优先使用精心编排的学科知识树 + 自动补充该节点关联印刷体公式分支
   const baseBranches = (KNOWLEDGE_TREES[node.id] || []).map(b => ({
@@ -94,7 +93,7 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
       </div>
     </div>
   `;
-  rootEl.appendChild(ov);
+  const unmount = mountDialog(ov, node.name || "知识树", "#btnKtClose");
 
   const stage = ov.querySelector("#ktMapStage");
   const canvas = ov.querySelector("#ktMmCanvas");
@@ -212,13 +211,13 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
   window.addEventListener("resize", onResize);
 
   const close = () => {
-    ov.remove();
+    unmount();
     window.removeEventListener("mousemove", onMove);
     window.removeEventListener("mouseup", onUp);
     window.removeEventListener("resize", onResize);
     document.removeEventListener("keydown", onKey);
   };
-  const onKey = e => { if (e.key === "Escape") close(); };
+  const onKey = e => { if (e.key === "Escape" && !ov.nextElementSibling) close(); };
   document.addEventListener("keydown", onKey);
   ov.querySelector("#btnKtClose").addEventListener("click", close);
 
@@ -425,9 +424,20 @@ export async function renderResourcesPage(host, navigate) {
       </div>
     `;
   } else if (rState.tab === "quiz") {
-    const v = await ensureVocabData();
+    let rows;
+    try {
+      ({ rows } = await ensureVocabData());
+    } catch {
+      body.textContent = "词库暂时无法加载，请检查网络后重新打开每日 10 题。";
+      return;
+    }
+    const pool = rows.slice();
     const picks = [];
-    for (let i = 0; i < 10; i++) picks.push(v.rows[Math.floor(Math.random() * v.rows.length)]);
+    for (let index = 0; index < Math.min(10, pool.length); index++) {
+      const selected = index + Math.floor(Math.random() * (pool.length - index));
+      [pool[index], pool[selected]] = [pool[selected], pool[index]];
+      picks.push(pool[index]);
+    }
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <span class="card-sub">从 6026 核心词库随机抽取 10 词快测</span>
@@ -437,7 +447,7 @@ export async function renderResourcesPage(host, navigate) {
         ${picks.map((r, i) => `
           <div class="vocab-pos-row" style="flex-direction:column;gap:4px">
             <strong>${i + 1}. ${esc(r[0])}</strong>
-            <span class="card-sub">${esc(r[2])}</span>
+            <details><summary>查看释义</summary><span class="card-sub">${esc(r[2])}</span></details>
           </div>
         `).join("")}
       </div>

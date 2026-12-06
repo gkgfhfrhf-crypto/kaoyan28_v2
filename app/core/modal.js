@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 统一弹窗、Toast 与 站内 PDF 批注/9档自动滚动/右侧草稿分屏播放器 */
+/* 28考研全周期打卡 · 统一弹窗、Toast 与 站内 PDF 批注/9档自动滚动/右侧草稿分屏播放器 */
 import { esc } from "./utils.js";
 import { idbGet, idbPut, lsGet, lsSet } from "./storage.js";
 import { manualTranslate } from "./translate.js";
@@ -14,8 +14,48 @@ export function showToast(msg, ms = 2400) {
   setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 260); }, ms);
 }
 
-export function openModal({ title = "", bodyHtml = "", footerHtml = "", wide = false, onMount = null }) {
+// Dialogs share a stack so only the top layer can receive pointer or keyboard input.
+export function mountDialog(dialog, label, closeButton) {
   const root = document.getElementById("modalRoot");
+  const shell = document.getElementById("appShell");
+  const previous = document.activeElement;
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", label);
+  dialog.tabIndex = -1;
+  root.lastElementChild?.setAttribute("inert", "");
+  root.appendChild(dialog);
+  if (shell) shell.inert = true;
+  const initialFocus = () => (dialog.querySelector(closeButton) || dialog).focus({ preventScroll: true });
+  initialFocus();
+
+  const trapTab = event => {
+    if (event.key !== "Tab" || root.lastElementChild !== dialog) return;
+    const controls = [...dialog.querySelectorAll("button, input, select, textarea, a[href], audio[controls], summary, [tabindex]")]
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (!first || (event.shiftKey ? document.activeElement === first : document.activeElement === last) ||
+        !controls.includes(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last || dialog : first || dialog).focus();
+    }
+  };
+  dialog.addEventListener("keydown", trapTab);
+  return () => {
+    if (!dialog.isConnected) return;
+    const wasTop = root.lastElementChild === dialog;
+    dialog.remove();
+    if (!wasTop) return;
+    const top = root.lastElementChild;
+    if (top) top.inert = false;
+    else if (shell) shell.inert = false;
+    if (previous?.isConnected && !previous.closest("[inert]")) previous.focus({ preventScroll: true });
+    else (top || document.getElementById("mainView"))?.focus({ preventScroll: true });
+  };
+}
+
+export function openModal({ title = "", bodyHtml = "", footerHtml = "", wide = false, onMount = null, onClose = null }) {
   const wrap = document.createElement("div");
   wrap.className = "modal-backdrop";
   wrap.innerHTML = `
@@ -28,11 +68,16 @@ export function openModal({ title = "", bodyHtml = "", footerHtml = "", wide = f
       ${footerHtml ? `<div class="modal-ft">${footerHtml}</div>` : ""}
     </div>
   `;
-  const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
+  const close = () => {
+    if (!wrap.isConnected) return;
+    unmount();
+    document.removeEventListener("keydown", onKey);
+    onClose?.();
+  };
   const onKey = e => { if (e.key === "Escape" && !wrap.nextElementSibling) close(); };
   wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("[data-close-modal]")) close(); });
   document.addEventListener("keydown", onKey);
-  root.appendChild(wrap);
+  const unmount = mountDialog(wrap, title, ".modal-hd [data-close-modal]");
   if (typeof onMount === "function") onMount(wrap, close);
   return { el: wrap, close };
 }
@@ -40,13 +85,16 @@ export function openModal({ title = "", bodyHtml = "", footerHtml = "", wide = f
 /* ==================== 站内 PDF 批注 + 9 档滚动 + 阅读进度记忆 + 右侧草稿分屏 ==================== */
 const SPEEDS = [0.1, 0.2, 0.4, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0];
 
-export async function openPdfReader({ src, blob = null, title = "PDF 阅读器", pdfKey = "" }) {
+export async function openPdfReader({ src, blob = null, title = "PDF 阅读器", pdfKey = "", legacyPdfKey = "" }) {
   const key = pdfKey || (typeof src === "string" ? src.split("?")[0] : title);
   const savedSpeed = Number(lsGet("kaoyan28_pdf_scroll_speed", 1.0)) || 1.0;
   const progMap = lsGet("kaoyan28_pdf_progress_v2", {});
-  const lastPage = Number(progMap[key] || 1);
+  const lastPage = Number(progMap[key] || (legacyPdfKey && progMap[legacyPdfKey]) || 1);
+  const getNote = async (prefix, suffix = "") => {
+    const note = await idbGet("pdf_notes", prefix + key + suffix);
+    return note || (legacyPdfKey ? idbGet("pdf_notes", prefix + legacyPdfKey + suffix) : null);
+  };
 
-  const root = document.getElementById("modalRoot");
   const ov = document.createElement("div");
   ov.className = "pdf-overlay";
   ov.innerHTML = `
@@ -54,6 +102,12 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       <div class="pdf-tools">
         <strong style="font-size:13.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)}</strong>
         <span id="pdfPageInfo" class="badge">加载中…</span>
+        <select id="selPdfZoom" class="select" aria-label="PDF 缩放">
+          <option value="1">100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2">200%</option>
+        </select>
       </div>
       <div class="pdf-tools">
         <button type="button" class="btn sm pri" data-tool="browse">✋ 浏览</button>
@@ -91,18 +145,26 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       </div>
     </div>
   `;
-  root.appendChild(ov);
+  const unmount = mountDialog(ov, title, "#btnPdfClose");
 
   const area = ov.querySelector("#pdfScrollArea");
   const infoEl = ov.querySelector("#pdfPageInfo");
   const playBtn = ov.querySelector("#btnPdfPlay");
+  let zoom = 1;
+  ov.querySelector("#selPdfZoom").addEventListener("change", e => {
+    const active = area.querySelector(`[data-page="${activePageNum}"]`);
+    zoom = Number(e.target.value);
+    area.querySelectorAll(".pdf-page-wrap").forEach(page => { page.style.zoom = zoom; });
+    if (active) area.scrollTop = active.offsetTop;
+  });
   const spdSel = ov.querySelector("#selPdfSpeed");
   const scratchPane = ov.querySelector("#pdfScratchPane");
   const scratchText = ov.querySelector("#pdfScratchText");
 
   // 载入右侧草稿文字
-  const scratchRec = await idbGet("pdf_notes", "scratch::" + key);
-  if (scratchRec?.text) scratchText.value = scratchRec.text;
+  getNote("scratch::").then(scratchRec => {
+    if (ov.isConnected && !scratchText.value && scratchRec?.text) scratchText.value = scratchRec.text;
+  });
   let scratchTimer = null;
   scratchText.addEventListener("input", () => {
     clearTimeout(scratchTimer);
@@ -247,15 +309,19 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
     }
   }, { passive: true });
 
+  let loadTask;
+  let observer;
   const close = () => {
     closed = true;
+    observer?.disconnect();
+    loadTask?.destroy().catch(() => {});
     stopScroll();
-    ov.remove();
+    unmount();
     document.removeEventListener("keydown", onKey);
   };
   const onKey = e => {
     if (e.key === "Escape" && !ov.nextElementSibling) close();
-    else if (e.code === "Space" && !ov.nextElementSibling && !/INPUT|TEXTAREA|SELECT/i.test(e.target?.tagName || "")) {
+    else if (e.code === "Space" && !ov.nextElementSibling && !e.target?.closest?.("button, a, input, textarea, select, summary, [contenteditable]")) {
       e.preventDefault();
       toggleScroll();
     }
@@ -267,27 +333,30 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
   try {
     if (!window.pdfjsLib) throw new Error("PDF 引擎未就绪");
     if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.js";
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./assets/vendor/pdf.worker.min.js";
     }
     const loadArg = blob ? { data: await blob.arrayBuffer() } : src;
-    const pdf = await window.pdfjsLib.getDocument(loadArg).promise;
+    loadTask = window.pdfjsLib.getDocument(loadArg);
+    const pdf = await loadTask.promise;
     if (closed) return;
     infoEl.textContent = `共 ${pdf.numPages} 页` + (lastPage > 1 ? ` · 上次看到第 ${lastPage} 页` : "");
     const maxW = Math.min(920, (area.clientWidth || 860) - 36);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    for (let num = 1; num <= pdf.numPages; num++) {
+    const firstPage = await pdf.getPage(1);
+    if (closed) return;
+    const firstSize = firstPage.getViewport({ scale: 1 });
+    async function renderPage(wrap) {
+      const num = Number(wrap.dataset.page);
       if (closed) return;
       const page = await pdf.getPage(num);
+      if (closed) return;
       const vp0 = page.getViewport({ scale: 1 });
       const scale = maxW / vp0.width;
       const cssW = Math.floor(vp0.width * scale);
       const cssH = Math.floor(vp0.height * scale);
       const vp = page.getViewport({ scale: scale * dpr });
 
-      const wrap = document.createElement("div");
-      wrap.className = "pdf-page-wrap";
-      wrap.dataset.page = String(num);
       wrap.style.width = cssW + "px";
       wrap.style.height = cssH + "px";
 
@@ -309,13 +378,12 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
 
       wrap.appendChild(renderCv);
       wrap.appendChild(inkCv);
-      area.appendChild(wrap);
 
       const entry = { canvas: inkCv, ctx: inkCtx, history: [] };
       inkCanvases.set(num, entry);
 
       // 恢复该页已保存的手写批注
-      const savedInk = await idbGet("pdf_notes", `ink::${key}::p${num}`);
+      const savedInk = await getNote("ink::", `::p${num}`);
       if (savedInk?.dataUrl) {
         const img = new Image();
         img.onload = () => inkCtx.drawImage(img, 0, 0, cssW, cssH);
@@ -326,7 +394,7 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       let drawing = false;
       const getPos = ev => {
         const r = inkCv.getBoundingClientRect();
-        return [ev.clientX - r.left, ev.clientY - r.top];
+        return [(ev.clientX - r.left) * cssW / r.width, (ev.clientY - r.top) * cssH / r.height];
       };
       inkCv.addEventListener("pointerdown", ev => {
         if (tool === "browse") return;
@@ -370,12 +438,32 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
       inkCv.addEventListener("pointercancel", endDraw);
 
       await page.render({ canvasContext: renderCv.getContext("2d"), viewport: vp }).promise;
-      if (num === lastPage && lastPage > 1) wrap.scrollIntoView({ block: "start" });
     }
+    observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || closed) continue;
+        observer.unobserve(entry.target);
+        renderPage(entry.target).catch(() => {
+          if (!closed) entry.target.textContent = "此页加载失败，请重新打开 PDF。";
+        });
+      }
+    }, { root: area, rootMargin: "500px 0px" });
+    for (let num = 1; num <= pdf.numPages; num++) {
+      const wrap = document.createElement("div");
+      wrap.className = "pdf-page-wrap";
+      wrap.dataset.page = String(num);
+      wrap.style.width = maxW + "px";
+      wrap.style.height = Math.floor(maxW * firstSize.height / firstSize.width) + "px";
+      wrap.style.zoom = zoom;
+      area.appendChild(wrap);
+      observer.observe(wrap);
+    }
+    if (lastPage > 1) area.querySelector(`[data-page="${lastPage}"]`)?.scrollIntoView({ block: "start" });
   } catch (err) {
-    infoEl.textContent = "PDF 预览";
+    if (closed) return;
+    infoEl.textContent = "站内 PDF 加载失败";
     if (src) {
-      area.innerHTML = `<iframe src="${esc(src)}" style="width:100%;height:100%;border:0;background:#fff;border-radius:8px"></iframe>`;
+      area.innerHTML = `<div class="card" role="status">站内预览无法加载。请检查网络，或尝试直接下载文件。</div>`;
     } else {
       area.innerHTML = `<div class="card" style="max-width:420px;margin:40px auto;text-align:center">PDF 加载失败：${esc(err?.message || "未知错误")}</div>`;
     }

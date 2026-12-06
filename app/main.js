@@ -1,4 +1,5 @@
-/* 28考研全周期打卡 (v1.0.0) · 主入口与路由调度器 */
+import { APP_BUILD_TAG, RELEASE_ID } from "./core/version.js";
+/* 28考研全周期打卡 · 主入口与路由调度器 */
 import { daysUntil, downloadText, esc, EXAM_DATE, todayIso } from "./core/utils.js";
 import { computeOverviewStats, getEffectiveTasks, lsGet, lsSet, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
 import { openModal, showToast } from "./core/modal.js";
@@ -8,11 +9,11 @@ import { timerEngine } from "./core/timer.js";
 import { applyParticlesState, mountGlobalParticles, mountTopbarParticles, openExamCountdownFullscreen, toggleParticles } from "./core/effects.js";
 
 import { renderTodayPage } from "./pages/today.js";
-import { listAllPracticeItems, openPracticeItem, renderPracticePage } from "./pages/practice.js";
+import { closePracticeMedia, listAllPracticeItems, openPracticeItem, renderPracticePage } from "./pages/practice.js";
 import { renderVocabPage } from "./pages/vocab.js";
 import { renderResourcesPage } from "./pages/resources.js";
 import { renderSubjectPage } from "./pages/subjects.js";
-import { renderExtExamsPage, renderStandardExamsPage } from "./pages/exams.js";
+import { focusExamRoute, renderExtExamsPage, renderStandardExamsPage } from "./pages/exams.js";
 import { renderTimerPage } from "./pages/timer.js";
 import { renderCalendarPage } from "./pages/calendar.js";
 import { isRetestLocked, openRetestLockedModal, renderRetestPage } from "./pages/retest.js";
@@ -22,7 +23,7 @@ import { renderPlotterPage } from "./pages/plotter.js";
 let currentMode = "checkin"; // checkin | plotter | notes
 let currentRoute = "today";
 
-const mainView = document.getElementById("mainView");
+let currentView = document.getElementById("mainView");
 const workspace = document.querySelector(".workspace");
 const sidebar = document.getElementById("sidebar");
 const sidebarBackdrop = document.getElementById("sidebarBackdrop");
@@ -76,11 +77,17 @@ async function refreshBadges() {
 }
 store.subscribe(() => refreshBadges());
 
-async function renderCurrent() {
+function renderCurrent() {
+  const mainView = currentView.cloneNode(false);
+  currentView.replaceWith(mainView);
+  currentView = mainView;
   window.scrollTo({ top: 0, behavior: "smooth" });
-  mainView.style.animation = "none";
-  void mainView.offsetWidth;
-  mainView.style.animation = "";
+  renderView(mainView).catch(() => {
+    if (mainView.isConnected) mainView.textContent = "此页面暂时无法加载，请重新打开后重试。";
+  });
+}
+
+async function renderView(mainView) {
 
   if (currentMode === "plotter") {
     workspace.classList.add("is-full");
@@ -116,6 +123,7 @@ export function navigate(route) {
     openRetestLockedModal();
     return;
   }
+  closePracticeMedia();
   currentMode = "checkin";
   currentRoute = route;
   document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === "checkin"));
@@ -126,6 +134,7 @@ export function navigate(route) {
 }
 
 function setMode(mode) {
+  closePracticeMedia();
   currentMode = mode;
   document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === mode));
   renderCurrent();
@@ -150,12 +159,29 @@ sidebarBackdrop.addEventListener("click", () => {
 // 设置下拉菜单
 const settingsBtn = document.getElementById("btnSettingsMenu");
 const settingsMenu = document.getElementById("settingsDropdown");
-settingsBtn.addEventListener("click", e => { e.stopPropagation(); settingsMenu.classList.toggle("hidden"); });
-document.addEventListener("click", () => settingsMenu.classList.add("hidden"));
+document.querySelectorAll("[data-app-version]").forEach(el => { el.textContent = APP_BUILD_TAG; });
+function setSettingsOpen(open) {
+  settingsMenu.classList.toggle("hidden", !open);
+  settingsBtn.setAttribute("aria-expanded", String(open));
+}
+settingsBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  setSettingsOpen(settingsMenu.classList.contains("hidden"));
+});
+document.addEventListener("click", e => {
+  if (!settingsMenu.contains(e.target)) setSettingsOpen(false);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !settingsMenu.classList.contains("hidden")) {
+    setSettingsOpen(false);
+    settingsBtn.focus();
+  }
+});
 settingsMenu.addEventListener("click", e => {
   const act = e.target.closest("[data-action]")?.dataset.action;
   if (!act) return;
-  settingsMenu.classList.add("hidden");
+  setSettingsOpen(false);
+  settingsBtn.focus();
   if (act === "open-sync") openSyncModal(renderCurrent);
   else if (act === "export-backup") exportLocalBackup();
   else if (act === "import-backup") openImportBackupModal(renderCurrent);
@@ -198,8 +224,8 @@ document.getElementById("btnSplitClear").addEventListener("click", () => {
 });
 
 // 全局搜索 (Ctrl+K)
-async function openGlobalSearch() {
-  const prac = await listAllPracticeItems();
+function openGlobalSearch() {
+  let prac = [];
   openModal({
     title: "🔍 全局搜索（课表 / 自由练习库 / 考卷）",
     wide: true,
@@ -217,10 +243,20 @@ async function openGlobalSearch() {
         for (const p of prac) {
           if ((p.title + p.name).toLowerCase().includes(q)) hits.push({ tag: "自由练习库", title: p.title, fn: () => openPracticeItem(p) });
         }
+        for (const meta of Object.values(window.__EXAM_VAULT_META__ || {})) {
+          if (!String(meta.key).startsWith("ext-")) continue;
+          if (`${meta.code} ${meta.title} ${meta.examYear || ""}`.toLowerCase().includes(q)) {
+            hits.push({ tag: "考卷拓展库", title: meta.title, fn: () => navigate(focusExamRoute(meta.key)) });
+          }
+        }
         for (const d of SCHEDULE_DAYS) {
           for (const t of d.tasks) {
             if ((t.title + t.detail).toLowerCase().includes(q)) {
-              hits.push({ tag: d.date, title: t.title, fn: () => { store.setDate(d.date); navigate("today"); } });
+              if (t.is_exam) {
+                hits.push({ tag: "排期考卷", title: t.title, fn: () => navigate(focusExamRoute(t.vault_orig_key || `${d.date}__${t.id}`)) });
+              } else {
+                hits.push({ tag: d.date, title: t.title, fn: () => { store.setDate(d.date); navigate("today"); } });
+              }
             }
           }
           if (hits.length >= 30) break;
@@ -237,7 +273,12 @@ async function openGlobalSearch() {
         }));
       };
       inp.addEventListener("input", run);
+      inp.focus({ preventScroll: true });
       run();
+      listAllPracticeItems().then(items => {
+        prac = items;
+        if (wrap.isConnected) run();
+      });
     }
   });
 }
@@ -245,7 +286,8 @@ document.getElementById("btnTopAutoGrade").addEventListener("click", () => openA
 document.getElementById("topCountdownPill").addEventListener("click", () => openExamCountdownFullscreen());
 document.getElementById("btnGlobalSearch").addEventListener("click", openGlobalSearch);
 document.addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openGlobalSearch(); }
+  if (!document.querySelector("#modalRoot > :last-child, .fs-cd-overlay:not(.hidden)") &&
+      (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openGlobalSearch(); }
 });
 
 window.addEventListener("kaoyan28:timer-done", e => {
@@ -282,6 +324,6 @@ setInterval(() => {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=1.0.0").catch(() => {});
+    navigator.serviceWorker.register("./sw.js?v=" + RELEASE_ID).catch(() => {});
   });
 }

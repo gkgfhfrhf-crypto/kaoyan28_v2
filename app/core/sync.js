@@ -1,12 +1,14 @@
-/* 28考研全周期打卡 (v1.0.0) · 云同步（含自动防抖双向同步）、本地备份与 AI 重排计划导入 */
+/* 28考研全周期打卡 · 云同步（含自动防抖双向同步）、本地备份与 AI 重排计划导入 */
 import {
-  applyPlanOverride, hasCustomPlanOverride, lsGet, lsSet,
+  applyPlanOverride, hasCustomPlanOverride, idbGetAll, idbPut, lsGet, lsSet,
+  EXAM_DAY2_KEY, PLAN_OVERRIDE_KEY, rebuildScheduleIndex, RETEST_GATE_KEY, RETEST_STATE_KEY, VOCAB_MARKS_KEY, VOCAB_SRS_KEY,
   RESCHED_KEY, resetPlanOverride,
-  store, SYNC_CFG_KEY, TREE_MASTERY_KEY, UNSEALED_KEY
+  store, SYNC_CFG_KEY, TREE_MASTERY_KEY, UNSEALED_KEY, validatePlan
 } from "./storage.js";
 import { openModal, showToast } from "./modal.js";
 import { downloadText, esc, todayIso } from "./utils.js";
-import { APP_VERSION } from "./version.js";
+import { APP_VERSION, SAVE_FORMAT_VERSION } from "./version.js";
+import { getAllNotes, putNote } from "../pages/notes.js";
 
 function sanitizeToken(v) { return String(v || "").replace(/[\s\u200B-\u200D\uFEFF]/g, ""); }
 function sanitizeGistId(v) {
@@ -45,7 +47,7 @@ export function getSyncConfig() {
 function buildSyncPayload() {
   return {
     app: "kaoyan28_tracker",
-    version: APP_VERSION,
+    version: SAVE_FORMAT_VERSION,
     updatedAt: store.state.updatedAt || new Date().toISOString(),
     data: {
       checkins: store.state.checkins,
@@ -56,6 +58,7 @@ function buildSyncPayload() {
       skippedTasks: store.state.skippedTasks,
       swappedTasks: store.state.swappedTasks,
       quickNotes: store.state.quickNotes,
+      examDay2Cfg: lsGet(EXAM_DAY2_KEY, undefined),
       v152Unsealed: lsGet(UNSEALED_KEY, {}),
       v152Rescheduled: lsGet(RESCHED_KEY, {}),
       treeMastery: lsGet(TREE_MASTERY_KEY, {})
@@ -63,8 +66,24 @@ function buildSyncPayload() {
   };
 }
 
+const IMPORT_MAP_KEYS = [
+  "checkins", "exams", "scores", "scoreTargets", "customTasks", "skippedTasks",
+  "swappedTasks", "quickNotes", "examDay2Cfg", "v152Unsealed", "v152Rescheduled", "treeMastery"
+];
+
+function validateImportedPayload(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("备份格式无效");
+  if (parsed.app && parsed.app !== "kaoyan28_tracker") throw new Error("不是本应用的备份");
+  const src = parsed.data || parsed;
+  const fields = IMPORT_MAP_KEYS.filter(key => Object.hasOwn(src, key));
+  if (!fields.length || fields.some(key => !src[key] || typeof src[key] !== "object" || Array.isArray(src[key]))) {
+    throw new Error("备份没有可恢复的记录，或记录格式不正确");
+  }
+  return src;
+}
+
 function applyImportedPayload(parsed) {
-  const src = parsed?.data || parsed || {};
+  const src = validateImportedPayload(parsed);
   if (src.checkins) store.state.checkins = src.checkins;
   if (src.exams) store.state.exams = src.exams;
   if (src.scores) store.state.scores = src.scores;
@@ -73,6 +92,7 @@ function applyImportedPayload(parsed) {
   if (src.skippedTasks) store.state.skippedTasks = src.skippedTasks;
   if (src.swappedTasks) store.state.swappedTasks = src.swappedTasks;
   if (src.quickNotes) store.state.quickNotes = src.quickNotes;
+  if (src.examDay2Cfg) lsSet(EXAM_DAY2_KEY, src.examDay2Cfg);
   if (src.v152Unsealed) lsSet(UNSEALED_KEY, Object.assign(lsGet(UNSEALED_KEY, {}), src.v152Unsealed));
   if (src.v152Rescheduled) lsSet(RESCHED_KEY, Object.assign(lsGet(RESCHED_KEY, {}), src.v152Rescheduled));
   if (src.treeMastery) lsSet(TREE_MASTERY_KEY, Object.assign(lsGet(TREE_MASTERY_KEY, {}), src.treeMastery));
@@ -101,24 +121,30 @@ export async function pushToGist(cfg) {
   return next;
 }
 
-export async function pullFromGist(cfg) {
-  const token = sanitizeToken(cfg.token);
-  const gistId = sanitizeGistId(cfg.gistId);
-  if (!token || !gistId) throw new Error("请填写 GitHub Token 和 Gist ID");
+async function readGistPayload({ token, gistId }, timeoutMs) {
   const res = await fetchRetry(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
     method: "GET",
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` }
-  });
+  }, timeoutMs);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const j = await res.json();
   const file = j.files && (j.files["kaoyan28_sync.json"] || Object.values(j.files)[0]);
   if (!file) throw new Error("Gist 中未找到同步文件");
-  let text = file.content || "";
-  if (file.truncated && file.raw_url) {
-    const rawRes = await fetchRetry(file.raw_url, { method: "GET" });
-    text = await rawRes.text();
+  let content = file.content;
+  if (file.truncated) {
+    if (!file.raw_url) throw new Error("云端文件被截断，且没有完整文件地址");
+    const raw = await fetchRetry(file.raw_url, { method: "GET" }, timeoutMs);
+    if (!raw.ok) throw new Error(`完整存档读取失败（HTTP ${raw.status}）`);
+    content = await raw.text();
   }
-  const parsed = JSON.parse(text);
+  return JSON.parse(content);
+}
+
+export async function pullFromGist(cfg) {
+  const token = sanitizeToken(cfg.token);
+  const gistId = sanitizeGistId(cfg.gistId);
+  if (!token || !gistId) throw new Error("请填写 GitHub Token 和 Gist ID");
+  const parsed = await readGistPayload({ token, gistId });
   applyImportedPayload(parsed);
   lsSet(SYNC_CFG_KEY, { token, gistId, autoSync: Boolean(cfg.autoSync), lastSyncedAt: new Date().toISOString() });
   return true;
@@ -139,15 +165,7 @@ export function initAutoSync(onRemotePulled) {
   // 启动时若已开启自动云同步，静默对比远端更新时间
   const cfg = getSyncConfig();
   if (cfg.autoSync && cfg.token && cfg.gistId && navigator.onLine) {
-    fetchRetry(`https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`, {
-      method: "GET",
-      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${cfg.token}` }
-    }, 8000).then(async res => {
-      if (!res.ok) return;
-      const j = await res.json();
-      const file = j.files && (j.files["kaoyan28_sync.json"] || Object.values(j.files)[0]);
-      if (!file?.content) return;
-      const parsed = JSON.parse(file.content);
+    readGistPayload(cfg, 8000).then(parsed => {
       const remoteTs = Date.parse(parsed.updatedAt || "");
       const localTs = Date.parse(store.state.updatedAt || "");
       if (Number.isFinite(remoteTs) && (!Number.isFinite(localTs) || remoteTs > localTs + 2000)) {
@@ -183,6 +201,7 @@ export function openSyncModal(onDone) {
       </div>
     `,
     footerHtml: `
+      <button type="button" class="btn" id="btnSyncTest">诊断连接</button>
       <button type="button" class="btn" id="btnDoPull">⬇️ 从云端拉取</button>
       <button type="button" class="btn pri" id="btnDoPush">⬆️ 上传到云端</button>
     `,
@@ -196,6 +215,26 @@ export function openSyncModal(onDone) {
       wrap.querySelector("#chkAutoSync").addEventListener("change", () => {
         const cur = getSyncConfig();
         lsSet(SYNC_CFG_KEY, Object.assign({}, cur, readCfg()));
+      });
+      const testButton = wrap.querySelector("#btnSyncTest");
+      testButton.addEventListener("click", async () => {
+        const { token: rawToken, gistId: rawId } = readCfg();
+        const token = sanitizeToken(rawToken);
+        const gistId = sanitizeGistId(rawId);
+        if (!token || !gistId) {
+          st.textContent = "诊断已有存档时，请填写 Token 和 Gist ID。";
+          return;
+        }
+        testButton.disabled = true;
+        st.textContent = "正在读取云端存档…";
+        try {
+          validateImportedPayload(await readGistPayload({ token, gistId }, 8000));
+          st.textContent = "连接正常，云端存档可读取。";
+        } catch (error) {
+          st.textContent = "诊断失败：" + error.message;
+        } finally {
+          testButton.disabled = false;
+        }
       });
       wrap.querySelector("#btnDoPush").addEventListener("click", async () => {
         st.textContent = "正在上传到 GitHub Gist…";
@@ -221,11 +260,72 @@ export function openSyncModal(onDone) {
   });
 }
 
-export function exportLocalBackup() {
-  const data = buildSyncPayload();
-  data.exportedAt = new Date().toISOString();
-  downloadText(`28考研打卡备份_${todayIso()}.json`, JSON.stringify(data, null, 2));
-  showToast("已导出完整本地备份 JSON");
+const BACKUP_KEYS = [
+  PLAN_OVERRIDE_KEY, RETEST_GATE_KEY, RETEST_STATE_KEY, VOCAB_MARKS_KEY, VOCAB_SRS_KEY,
+  "kaoyan28_practice_done_v2", "kaoyan28_pdf_progress_v2", "kaoyan28_pdf_scroll_speed",
+  "kaoyan28_v2_timer_logs", "kaoyan28_v2_timer_scratch", "kaoyan28_autograde_history_v2"
+];
+
+function isLocalBackupKey(key) {
+  return BACKUP_KEYS.includes(key) || key.startsWith("kaoyan28_v2_timer_scratch_");
+}
+
+function blobDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function exportLocalBackup() {
+  try {
+    const [practiceFiles, pdfNotes, notebooks] = await Promise.all([
+      idbGetAll("practice_files"), idbGetAll("pdf_notes"), getAllNotes()
+    ]);
+    const data = buildSyncPayload();
+    data.exportedAt = new Date().toISOString();
+    data.local = {
+      settings: Object.fromEntries(Object.keys(localStorage).filter(isLocalBackupKey).map(key => [key, lsGet(key, null)])),
+      pdfNotes, notebooks,
+      practiceFiles: await Promise.all(practiceFiles.map(async ({ blob, ...record }) => ({
+        ...record, attachment: blob ? await blobDataUrl(blob) : null
+      })))
+    };
+    downloadText(`28考研打卡备份_${todayIso()}.json`, JSON.stringify(data));
+    showToast("已导出完整本地备份 JSON");
+  } catch (error) {
+    showToast("备份导出失败：" + error.message);
+  }
+}
+
+async function restoreLocalBackup(parsed) {
+  validateImportedPayload(parsed);
+  if (parsed.local) {
+    const { practiceFiles, pdfNotes, notebooks, settings } = parsed.local;
+    if (![practiceFiles, pdfNotes, notebooks].every(Array.isArray) || !settings || typeof settings !== "object") {
+      throw new Error("本地备份内容格式无效");
+    }
+    if (settings[PLAN_OVERRIDE_KEY] != null) validatePlan(settings[PLAN_OVERRIDE_KEY]);
+    const records = await Promise.all(practiceFiles.map(async ({ attachment, ...record }) => {
+      if (!record.id || (attachment && !/^data:[^,]*;base64,/i.test(attachment))) throw new Error("附件记录无效");
+      if (attachment) record.blob = await (await fetch(attachment)).blob();
+      return record;
+    }));
+    if (pdfNotes.some(note => !note?.key) || notebooks.some(note => !note?.id)) throw new Error("笔记记录无效");
+    for (const record of records) await idbPut("practice_files", record);
+    for (const record of pdfNotes) await idbPut("pdf_notes", record);
+    for (const record of notebooks) {
+      if (!await putNote(record)) throw new Error("写入自由笔记失败");
+    }
+    for (const [key, value] of Object.entries(settings)) {
+      if (isLocalBackupKey(key)) lsSet(key, value);
+    }
+    rebuildScheduleIndex();
+    store.reconcileSelectedDate();
+  }
+  applyImportedPayload(parsed);
 }
 
 export function openImportBackupModal(onDone) {
@@ -233,7 +333,7 @@ export function openImportBackupModal(onDone) {
     title: "⬆️ 导入本地备份 (.json)",
     bodyHtml: `
       <div style="display:flex;flex-direction:column;gap:10px">
-        <p class="card-sub">导入本应用导出的完整备份文件，自动恢复打卡进度、考卷双锁与改期记录、成绩与知识树进度。</p>
+        <p class="card-sub">导入本应用导出的完整备份文件，自动恢复打卡进度、考卷双锁与改期记录、成绩、词库进度、本机练习附件、PDF 批注及自由笔记。旧备份按原文件所含的数据恢复。</p>
         <input id="inpBackupFile" type="file" accept=".json" class="input" />
       </div>
     `,
@@ -243,7 +343,7 @@ export function openImportBackupModal(onDone) {
         const f = wrap.querySelector("#inpBackupFile").files?.[0];
         if (!f) return showToast("请先选择 .json 文件");
         try {
-          applyImportedPayload(JSON.parse(await f.text()));
+          await restoreLocalBackup(JSON.parse(await f.text()));
           showToast("备份导入成功！");
           if (onDone) onDone();
           close();

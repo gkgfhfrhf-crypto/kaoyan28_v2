@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 万能自动打分引擎（支持任意内容：拍照 / 文字作答 / PDF手写合图 + 历史记录） */
+/* 28考研全周期打卡 · 万能自动打分引擎（支持任意内容：拍照 / 文字作答 / PDF手写合图 + 历史记录） */
 import { lsGet, lsSet } from "./storage.js";
 import { openModal, showToast } from "./modal.js";
 import { esc, SUBJECT_META, uid } from "./utils.js";

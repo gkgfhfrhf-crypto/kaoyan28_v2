@@ -514,3 +514,22 @@ html.dark .mode-btn.is-active {
   .dock-btn { padding: 0 7px; height: 29px; }
   #topCountdownPill, #btnSplitPane { display: none; }
 }
+
+@media (min-width: 681px) and (max-width: 960px) {
+  .topbar-right { gap: 4px; }
+  .topbar-dock .dock-btn { padding-inline: 6px; }
+}
+
+@media (max-width: 680px) {
+  .topbar:has(#miniTimerPill:not(.hidden)) {
+    height: 82px;
+    padding-bottom: 26px;
+  }
+  #miniTimerPill {
+    position: absolute;
+    top: calc(100% + 3px);
+    right: 0;
+    height: 22px;
+  }
+  body:has(#miniTimerPill:not(.hidden)) .sidebar { top: 82px; }
+}

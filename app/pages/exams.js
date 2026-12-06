@@ -1,12 +1,21 @@
-/* 28考研全周期打卡 (v1.0.0) · 双考卷独立页面（120场标准考卷 + 61套拓展库，原卷/答案双锁 + 每日任务双向实时联动） */
+/* 28考研全周期打卡 · 双考卷独立页面（120场标准考卷 + 61套拓展库，原卷/答案双锁 + 每日任务双向实时联动） */
 import { ensureVaultSealed } from "../core/data-loader.js";
 import { lsGet, lsSet, RESCHED_KEY, SCHEDULE_DAYS, store, UNSEALED_KEY } from "../core/storage.js";
-import { openModal, showToast } from "../core/modal.js";
+import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { timerEngine } from "../core/timer.js";
 import { esc, formatMathInline, SUBJECT_META } from "../core/utils.js";
 
 let stdState = { sub: "all", stage: "all", status: "all", q: "" };
 let extState = { sub: "all", cat: "all", status: "all", q: "" };
+
+export function focusExamRoute(origKey) {
+  if (origKey.startsWith("ext-")) {
+    extState = { sub: "all", cat: "all", status: "all", q: origKey };
+    return "ext-exams";
+  }
+  stdState = { sub: "all", stage: "all", status: "all", q: origKey };
+  return "exams";
+}
 
 function parseStartHM(timeRange) {
   const m = String(timeRange || "").match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
@@ -26,7 +35,7 @@ function fmtCountdown(ms) {
 }
 
 function getVaultMeta(origKey) {
-  return (window.__V152_VAULT_META__ || {})[origKey] || null;
+  return (window.__EXAM_VAULT_META__ || {})[origKey] || null;
 }
 
 // 动态排期绑定：1) 显式改期 RESCHED_KEY  2) 今日打卡页顺延 customTasks/skippedTasks  3) 实时对齐每日排期日期与时段
@@ -81,22 +90,38 @@ function isPaperUnsealed(origKey, eff) {
 }
 
 // 标准答案独立锁：绝不随时间自动解锁，必须同时满足 ① 已上传/填写答题卡 + ② 已完成批改录分
-function getAnswerLockStatus(origDate, effDate, sub) {
-  const datesToCheck = Array.from(new Set([origDate, effDate].filter(Boolean)));
-  let hasSheet = false;
-  let hasGraded = false;
-  for (const ds of datesToCheck) {
-    const rec = store.state.exams[ds]?.[sub];
-    if (!rec) continue;
-    if (rec.hasSheet || (rec.sheet && Object.keys(rec.sheet).length > 0) || (rec.photoCount && rec.photoCount > 0)) {
-      hasSheet = true;
-    }
-    const hasScore = rec.score !== "" && rec.score !== null && rec.score !== undefined;
-    if (hasScore || rec.corrected || rec.aiReport) {
-      hasGraded = true;
-    }
+function getExamResult(item) {
+  const { origKey, date, sub } = item;
+  const recordDate = `exam::${origKey}`;
+  const record = store.state.exams[recordDate]?.[sub];
+  if (record) return { record, recordDate };
+
+  // Older releases keyed results by date and subject. Recover them where only
+  // one exam can own the record; keep ambiguous entries in the score history.
+  const reschedules = lsGet(RESCHED_KEY, {});
+  const originalDate = origKey.split("__")[0];
+  for (const legacyDate of new Set([originalDate, date])) {
+    const legacy = store.state.exams[legacyDate]?.[sub];
+    if (!legacy || (legacy.examKey && legacy.examKey !== origKey)) continue;
+    if (legacy.examKey === origKey) return { record: legacy, recordDate, legacyDate };
+    const otherPlanned = SCHEDULE_DAYS.some(day => day.date === legacyDate && day.tasks.some(task =>
+      task.is_exam && task.id === sub && (task.vault_orig_key || `${day.date}__${task.id}`) !== origKey
+    ));
+    const otherMoved = Object.entries(reschedules).some(([key, slot]) =>
+      key !== origKey && key.split("__")[1] === sub && slot?.date === legacyDate
+    );
+    if (!otherPlanned && !otherMoved) return { record: legacy, recordDate, legacyDate };
   }
-  return { unlocked: hasSheet && hasGraded, hasSheet, hasGraded };
+  return { recordDate };
+}
+
+function getAnswerLockStatus(item) {
+  const rec = getExamResult(item).record;
+  const hasSheet = Boolean(rec?.hasSheet || Object.keys(rec?.sheet || {}).length || rec?.photoCount > 0);
+  const hasScore = rec?.score !== "" && rec?.score != null;
+  const hasGraded = Boolean(hasScore || rec?.corrected || rec?.aiReport);
+  const ready = item.eff.openAt <= Date.now() && (!item.pdf || isPaperUnsealed(item.origKey, item.eff));
+  return { unlocked: ready && hasSheet && hasGraded, hasSheet, hasGraded };
 }
 
 function collectStandardExams() {
@@ -113,7 +138,7 @@ function collectStandardExams() {
         timeRange: eff.timeRange,
         eff,
         meta,
-        phase: d.phase,
+        phase: String(d.phase || ""),
         sub: t.id,
         title: t.title,
         detail: t.detail,
@@ -130,20 +155,42 @@ function collectStandardExams() {
 function matchStdStage(phase, f) {
   if (f === "all") return true;
   if (f === "r1") return phase.includes("一轮基础");
-  if (f === "r2") return phase.includes("二轮基础") || phase.includes("强化");
+  if (f === "r1b") return phase.includes("二轮基础");
+  if (f === "r2") return phase.includes("强化");
   if (f === "r3a") return phase.includes("真题三轮");
   if (f === "r3") return phase.includes("冲刺");
   return true;
 }
 
-async function openPaperViewer(origKey, title, showAns) {
-  const sealed = await ensureVaultSealed();
-  const b64 = sealed[origKey];
-  if (!b64) return showToast("该场次暂无内置电子原卷，请使用纸质卷作答后直接录分");
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const paper = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+async function openPaperViewer(origKey, title, showAns, pdf) {
+  if (pdf) {
+    return openPdfReader({
+      src: showAns ? pdf.answerUrl : pdf.url,
+      title: (showAns ? "标准答案与解析 · " : "电子原卷 · ") + title,
+      pdfKey: `practice::${pdf.id}::${showAns ? "answer" : "paper"}`
+    });
+  }
+  let paper;
+  try {
+    const sealed = await ensureVaultSealed();
+    const b64 = sealed[origKey];
+    if (!b64) return showToast("该场次暂无内置电子原卷，请使用纸质卷作答后直接录分");
+    const bytes = Uint8Array.from(atob(b64), char => char.charCodeAt(0));
+    paper = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+    if (!paper || typeof paper !== "object") throw new Error("试卷格式错误");
+  } catch {
+    return showToast("电子考卷暂时无法加载，请检查网络后重新打开。");
+  }
+
+  const year = Number(paper.examYear);
+  if (showAns && paper.paperType === "real_pdf" && paper.subject === "考研数学二" &&
+      Number.isInteger(year) && year >= 1987 && year <= 2026) {
+    return openPdfReader({
+      src: `./assets/study/real-exams/sol-${year}.pdf`,
+      title: `${year} 年数学二 · ${year === 2024 ? "答案速查" : "答案与解析"}`,
+      pdfKey: `exam::${origKey}::answer`
+    });
+  }
 
   const hasImgPages = Array.isArray(paper.imagePages) && paper.imagePages.length > 0;
   const hasSections = Array.isArray(paper.sections) && paper.sections.length > 0;
@@ -229,8 +276,14 @@ function openReschedModal(item, rerender) {
         const nd = wrap.querySelector("#inpReDate").value.trim();
         const nt = wrap.querySelector("#inpReTime").value.trim() || eff.timeRange || "08:30-11:30";
         if (!/^\d{4}-\d{2}-\d{2}$/.test(nd)) return showToast("请选择有效的日期");
+        const slot = nt.match(/^(\d{1,2})[:：](\d{2})\s*[-–—]\s*(\d{1,2})[:：](\d{2})$/);
+        const [h1, m1, h2, m2] = slot ? slot.slice(1).map(Number) : [];
+        if (!slot || h1 > 23 || h2 > 23 || m1 > 59 || m2 > 59 || h2 * 60 + m2 <= h1 * 60 + m1) {
+          return showToast("请输入有效的考试时间段，例如 14:00-17:00");
+        }
+        const timeRange = [[h1, m1], [h2, m2]].map(pair => pair.map(n => String(n).padStart(2, "0")).join(":")).join("-");
         const m = lsGet(RESCHED_KEY, {});
-        m[origKey] = { date: nd, timeRange: nt, updatedAt: new Date().toISOString() };
+        m[origKey] = { date: nd, timeRange, updatedAt: new Date().toISOString() };
         lsSet(RESCHED_KEY, m);
         // 改期到未来时间时，自动重新上锁
         const newEff = getEffectiveExamSchedule(origKey, item.origDate, nt, title);
@@ -270,18 +323,18 @@ function openPaperGate(item, rerender, navigate) {
       `,
       onMount(wrap, close) {
         wrap.querySelector("#btnOfflineResched").addEventListener("click", () => { close(); openReschedModal(item, rerender); });
-        wrap.querySelector("#btnOfflineGrade").addEventListener("click", () => { close(); openScoreAndAiModal(item.date, item.sub, title, totalScore, rerender); });
+        wrap.querySelector("#btnOfflineGrade").addEventListener("click", () => { close(); openScoreAndAiModal(item, rerender); });
       }
     });
     return;
   }
   if (meta?.paperType === "real_shell") {
-    return openPaperViewer(origKey, title, false);
+    return openPaperViewer(origKey, title, false, item.pdf);
   }
   const now = Date.now();
   const reached = eff.openAt <= 0 || now >= eff.openAt;
   if (reached && isPaperUnsealed(origKey, eff)) {
-    return openPaperViewer(origKey, title, false);
+    return openPaperViewer(origKey, title, false, item.pdf);
   }
 
   if (!reached) {
@@ -326,7 +379,7 @@ function openPaperGate(item, rerender, navigate) {
         <div style="width:52px;height:52px;margin:0 auto 10px;border-radius:14px;background:rgba(14,165,233,0.14);border:1px solid rgba(14,165,233,0.38);display:grid;place-items:center;font-size:24px">🔓</div>
         <p class="card-sub" style="line-height:1.7;margin:0 auto 12px">
           <strong>${esc(meta?.title || title)}</strong><br>
-          ${eff.isExt ? "拓展库考卷已就绪。" : `已到达开考时间（<strong>${esc(eff.openText)}</strong>）。`}拆封前请确认已备好空白草稿纸与答题卡，准备进入闭卷限时作答。
+          ${eff.isExt ? (item.pdf ? "独立模拟卷已就绪。" : "拓展库考卷已就绪。") : `已到达开考时间（<strong>${esc(eff.openText)}</strong>）。`}拆封前请确认已备好空白草稿纸与答题卡，准备进入闭卷限时作答。
         </p>
         <div style="padding:10px 14px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border)">
           <div style="font-size:16px;font-weight:800;color:var(--brand)">${totalScore} 分 / ${durationMin} 分钟</div>
@@ -358,7 +411,7 @@ function openPaperGate(item, rerender, navigate) {
         } else {
           showToast(`已拆封 ${meta?.code || title}`);
         }
-        openPaperViewer(origKey, title, false);
+        openPaperViewer(origKey, title, false, item.pdf);
       };
       wrap.querySelector("#btnConfirmUnsealOnly").addEventListener("click", () => doUnseal(false));
       wrap.querySelector("#btnConfirmUnsealTimer").addEventListener("click", () => doUnseal(true));
@@ -368,10 +421,14 @@ function openPaperGate(item, rerender, navigate) {
 
 // 答案独立门禁：绝不随时间解锁，必须 提交答题卡 + 完成批改录分 后开放
 function openAnswerGate(item, rerender) {
-  const { origKey, origDate, date, sub, meta, title, totalScore } = item;
-  const st = getAnswerLockStatus(origDate, date, sub);
+  const { origKey, meta, title } = item;
+  if (item.pdf && !isPaperUnsealed(origKey, item.eff)) {
+    return showToast("请先确认拆封并完成模拟试卷，再提交答题卡和成绩");
+  }
+  if (item.eff.openAt > Date.now()) return showToast("本场考试尚未到开考时间，标准答案保持锁定。");
+  const st = getAnswerLockStatus(item);
   if (st.unlocked) {
-    return openPaperViewer(origKey, title, true);
+    return openPaperViewer(origKey, title, true, item.pdf);
   }
   openModal({
     title: `🔐 ${meta?.code || "考卷"} · 标准答案与解析已锁定`,
@@ -394,14 +451,17 @@ function openAnswerGate(item, rerender) {
     onMount(wrap, close) {
       wrap.querySelector("#btnAnsGoGrade").addEventListener("click", () => {
         close();
-        openScoreAndAiModal(date, sub, title, totalScore, rerender);
+        openScoreAndAiModal(item, rerender);
       });
     }
   });
 }
 
-function openScoreAndAiModal(date, sub, title, maxScore, rerender) {
-  const cur = store.state.exams[date]?.[sub] || {};
+function openScoreAndAiModal(item, rerender) {
+  const { origKey, date, sub, title, totalScore: maxScore } = item;
+  const { recordDate, record, legacyDate } = getExamResult(item);
+  const cur = record || {};
+  let aiReport = cur.aiReport || "";
   const aiCfg = lsGet("kaoyan28_ai_cfg_v37", { apiUrl: "", apiKey: "", model: "gpt-4o-mini" });
 
   openModal({
@@ -454,20 +514,27 @@ function openScoreAndAiModal(date, sub, title, maxScore, rerender) {
       wrap.querySelector("#btnSaveExamScore").addEventListener("click", () => {
         const val = wrap.querySelector("#inpExamScore").value;
         const score = val === "" ? null : Number(val);
+        if (score != null && (!Number.isFinite(score) || score < 0 || score > maxScore)) {
+          return showToast(`请输入 0–${maxScore} 范围内的分数`);
+        }
         const photoCount = Math.max(cur.photoCount || 0, (wrap.querySelector("#inpAiPhotos").files || []).length);
         const hasSheet = wrap.querySelector("#chkExamHasSheet").checked || photoCount > 0;
-        const dayEx = (store.state.exams[date] ||= {});
+        const dayEx = (store.state.exams[recordDate] ||= {});
         dayEx[sub] = {
+          ...cur, examKey: origKey, examDate: date, title,
           score,
           note: wrap.querySelector("#inpExamNote").value,
-          aiReport: wrap.querySelector("#aiReportBox").textContent,
+          aiReport,
           hasSheet,
           photoCount,
-          corrected: score != null || Boolean(wrap.querySelector("#aiReportBox").textContent.trim()),
+          corrected: score != null || Boolean(aiReport.trim()),
           updatedAt: new Date().toISOString()
         };
+        if (legacyDate && store.state.exams[legacyDate]?.[sub] === record) {
+          delete store.state.exams[legacyDate][sub];
+        }
         store.save();
-        showToast(hasSheet && score != null ? "交卷与成绩已保存，标准答案已解锁！" : "成绩记录已保存");
+        showToast(getAnswerLockStatus(item).unlocked ? "交卷与成绩已保存，标准答案已解锁！" : "成绩记录已保存");
         close();
         rerender();
       });
@@ -497,6 +564,7 @@ function openScoreAndAiModal(date, sub, title, maxScore, rerender) {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const j = await res.json();
           const txt = j.choices?.[0]?.message?.content || "未返回内容";
+          aiReport = txt;
           repBox.textContent = txt;
           const m = txt.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
           if (m) wrap.querySelector("#inpExamScore").value = m[1];
@@ -511,10 +579,10 @@ function openScoreAndAiModal(date, sub, title, maxScore, rerender) {
 }
 
 function buildDualLockButtons(item) {
-  const { eff, meta, origKey, origDate, date, sub, title, totalScore } = item;
+  const { eff, meta, origKey } = item;
   const reached = eff.openAt <= 0 || Date.now() >= eff.openAt;
   const unsealed = isPaperUnsealed(origKey, eff);
-  const ansSt = getAnswerLockStatus(origDate, date, sub);
+  const ansSt = getAnswerLockStatus(item);
 
   let paperBtn = "";
   if (!meta && !item.isExt) {
@@ -535,10 +603,42 @@ function buildDualLockButtons(item) {
       ? `<button type="button" class="btn sm ok" data-open-ans="${esc(origKey)}" title="已完成交卷与批改，查看标准答案">🔑 标准答案</button>`
       : `<button type="button" class="btn sm" data-open-ans="${esc(origKey)}" title="提交答题卡并批改录分后解锁">🔒 标准答案</button>`);
 
-  const reschedBtn = `<button type="button" class="btn sm ghost" data-resched="${esc(origKey)}" title="调整考试日期/时段（同步每日任务与解锁时间）">${eff.moved ? `📅 已改 ${esc(eff.date.slice(5))}` : "📅 改期"}</button>`;
-  const gradeBtn = `<button type="button" class="btn sm pri" data-score="${esc(origKey)}">📝 录分 / AI批改</button>`;
+  const reschedBtn = item.pdf ? "" : `<button type="button" class="btn sm ghost" data-resched="${esc(origKey)}" title="调整考试日期/时段（同步每日任务与解锁时间）">${eff.moved ? `📅 已改 ${esc(eff.date.slice(5))}` : "📅 改期"}</button>`;
+  const gradeBtn = item.pdf && !unsealed ? "" : `<button type="button" class="btn sm pri" data-score="${esc(origKey)}">📝 录分 / AI批改</button>`;
 
   return `${paperBtn}${ansBtn}${reschedBtn}${gradeBtn}`;
+}
+
+export function isPracticeExam(item) {
+  return item?.collection === "swu844" && Boolean(item.answerUrl);
+}
+
+function makePracticeExam(pdf) {
+  const date = "ext-practice-" + pdf.id;
+  const origKey = date + "__signal";
+  const eff = getEffectiveExamSchedule(origKey, date, "180 分钟", pdf.title);
+  return {
+    origKey, origDate: date, date, eff, sub: "signal", title: pdf.title,
+    durationMin: 180, totalScore: pdf.totalScore, isExt: true, pdf
+  };
+}
+
+export function practiceExamButtons(pdf) {
+  const item = makePracticeExam(pdf);
+  const score = getExamResult(item).record?.score;
+  return (score == null ? "" : `<span class="badge ok tabular">已录 ${esc(score)}/${item.totalScore}</span>`) + buildDualLockButtons(item);
+}
+
+export function openPracticeExam(pdf, action = "paper", rerender = () => {}) {
+  const item = makePracticeExam(pdf);
+  if (action === "answer") return openAnswerGate(item, rerender);
+  if (action === "grade") {
+    if (isPaperUnsealed(item.origKey, item.eff)) {
+      return openScoreAndAiModal(item, rerender);
+    }
+    return;
+  }
+  return openPaperGate(item, rerender);
 }
 
 export function renderStandardExamsPage(host, navigate) {
@@ -579,7 +679,8 @@ export function renderStandardExamsPage(host, navigate) {
           <div class="pill-tabs">
             <button type="button" class="pill-tab ${stdState.stage === "all" ? "is-active" : ""}" data-ef="all">全部阶段</button>
             <button type="button" class="pill-tab ${stdState.stage === "r1" ? "is-active" : ""}" data-ef="r1">一轮基础</button>
-            <button type="button" class="pill-tab ${stdState.stage === "r2" ? "is-active" : ""}" data-ef="r2">二轮 / 强化</button>
+            <button type="button" class="pill-tab ${stdState.stage === "r1b" ? "is-active" : ""}" data-ef="r1b">二轮基础</button>
+            <button type="button" class="pill-tab ${stdState.stage === "r2" ? "is-active" : ""}" data-ef="r2">强化</button>
             <button type="button" class="pill-tab ${stdState.stage === "r3a" ? "is-active" : ""}" data-ef="r3a">真题三轮</button>
             <button type="button" class="pill-tab ${stdState.stage === "r3" ? "is-active" : ""}" data-ef="r3">冲刺模考</button>
           </div>
@@ -609,15 +710,15 @@ export function renderStandardExamsPage(host, navigate) {
       const subCls = ex.sub === "math" || ex.sub === "signal" || ex.sub === "english" || ex.sub === "politics" ? ex.sub : "general";
       if (stdState.sub !== "all" && subCls !== stdState.sub) return false;
       if (!matchStdStage(ex.phase, stdState.stage)) return false;
-      const rec = store.state.exams[ex.date]?.[ex.sub] || store.state.exams[ex.origDate]?.[ex.sub];
+      const rec = getExamResult(ex).record;
       const unsealed = isPaperUnsealed(ex.origKey, ex.eff);
-      const ansSt = getAnswerLockStatus(ex.origDate, ex.date, ex.sub);
+      const ansSt = getAnswerLockStatus(ex);
       if (stdState.status === "unsealed" && !unsealed) return false;
       if (stdState.status === "sealed" && unsealed) return false;
       if (stdState.status === "ans_open" && !ansSt.unlocked) return false;
       if (stdState.status === "scored" && rec?.score == null) return false;
       if (stdState.status === "unscored" && rec?.score != null) return false;
-      if (q && !`${ex.date} ${ex.timeRange} ${ex.title} ${ex.phase} ${ex.detail || ""}`.toLowerCase().includes(q)) return false;
+      if (q && !`${ex.origKey} ${ex.meta?.code || ""} ${ex.date} ${ex.timeRange} ${ex.title} ${ex.phase} ${ex.detail || ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -629,7 +730,7 @@ export function renderStandardExamsPage(host, navigate) {
     const listEl = host.querySelector("#stdExamList");
     if (!listEl) return;
     listEl.innerHTML = filtered.length ? filtered.map(ex => {
-      const rec = store.state.exams[ex.date]?.[ex.sub] || store.state.exams[ex.origDate]?.[ex.sub];
+      const rec = getExamResult(ex).record;
       const subCls = ex.sub === "math" || ex.sub === "signal" || ex.sub === "english" || ex.sub === "politics" ? ex.sub : "general";
       return `
         <div class="task-card sub-${subCls}">
@@ -666,7 +767,7 @@ export function renderStandardExamsPage(host, navigate) {
     }));
     listEl.querySelectorAll("[data-score]").forEach(b => b.addEventListener("click", () => {
       const it = byKey.get(b.dataset.score);
-      if (it) openScoreAndAiModal(it.date, it.sub, it.title, it.totalScore, rerender);
+      if (it) openScoreAndAiModal(it, rerender);
     }));
   };
 
@@ -690,7 +791,7 @@ export function renderStandardExamsPage(host, navigate) {
 }
 
 export function renderExtExamsPage(host, navigate) {
-  const rawList = Array.isArray(window.__V157_EXT_EXAMS__) ? window.__V157_EXT_EXAMS__ : [];
+  const rawList = Array.isArray(window.__EXT_EXAMS__) ? window.__EXT_EXAMS__ : [];
   const extList = rawList.map(item => {
     const t = item.task;
     const origKey = `${item.date}__${t.id}`;
@@ -774,15 +875,15 @@ export function renderExtExamsPage(host, navigate) {
       if (extState.cat === "math_real" && !(item.sub === "math" && item.paperType === "real_pdf")) return false;
       if (extState.cat === "math_sim" && !(item.sub === "math" && item.paperType === "mock")) return false;
       if (extState.cat === "sig_sim" && item.sub !== "signal") return false;
-      const rec = store.state.exams[item.date]?.[item.sub] || store.state.exams[item.origDate]?.[item.sub];
+      const rec = getExamResult(item).record;
       const unsealed = isPaperUnsealed(item.origKey, item.eff);
-      const ansSt = getAnswerLockStatus(item.origDate, item.date, item.sub);
+      const ansSt = getAnswerLockStatus(item);
       if (extState.status === "unsealed" && !unsealed) return false;
       if (extState.status === "sealed" && unsealed) return false;
       if (extState.status === "ans_open" && !ansSt.unlocked) return false;
       if (extState.status === "scored" && rec?.score == null) return false;
       if (extState.status === "unscored" && rec?.score != null) return false;
-      if (q && !`${item.title} ${item.phase} ${item.date}`.toLowerCase().includes(q)) return false;
+      if (q && !`${item.origKey} ${item.meta?.code || ""} ${item.title} ${item.phase} ${item.date}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -794,7 +895,7 @@ export function renderExtExamsPage(host, navigate) {
     const listEl = host.querySelector("#extExamList");
     if (!listEl) return;
     listEl.innerHTML = filtered.length ? filtered.map(item => {
-      const rec = store.state.exams[item.date]?.[item.sub] || store.state.exams[item.origDate]?.[item.sub];
+      const rec = getExamResult(item).record;
       return `
         <div class="task-card sub-${esc(item.sub)}">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
@@ -829,7 +930,7 @@ export function renderExtExamsPage(host, navigate) {
     }));
     listEl.querySelectorAll("[data-score]").forEach(b => b.addEventListener("click", () => {
       const it = byKey.get(b.dataset.score);
-      if (it) openScoreAndAiModal(it.date, it.sub, it.title, it.totalScore, rerender);
+      if (it) openScoreAndAiModal(it, rerender);
     }));
   };
 

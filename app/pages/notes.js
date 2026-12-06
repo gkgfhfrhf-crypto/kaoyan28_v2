@@ -1,4 +1,4 @@
-/* 28考研全周期打卡 (v1.0.0) · 顶栏独立「自由笔记」工作台（离线持久化存储） */
+/* 28考研全周期打卡 · 顶栏独立「自由笔记」工作台（离线持久化存储） */
 import { esc, uid } from "../core/utils.js";
 import { showToast } from "../core/modal.js";
 
@@ -16,7 +16,7 @@ function openNoteDb() {
   });
 }
 
-async function getAllNotes() {
+export async function getAllNotes() {
   try {
     const db = await openNoteDb();
     return await new Promise(res => {
@@ -27,7 +27,7 @@ async function getAllNotes() {
   } catch (_) { return []; }
 }
 
-async function putNote(nb) {
+export async function putNote(nb) {
   const db = await openNoteDb();
   return new Promise(res => {
     const tx = db.transaction(STORE, "readwrite");
@@ -56,7 +56,7 @@ export async function renderNotesPage(host) {
   const cur = books.find(b => b.id === activeId) || null;
 
   host.innerHTML = `
-    <div class="grid-2" style="grid-template-columns:260px minmax(0,1fr);align-items:stretch;min-height:calc(100dvh - 104px)">
+    <div class="grid-2 notes-workspace" style="align-items:stretch;min-height:calc(100dvh - 104px)">
       <div class="card" style="padding:12px;display:flex;flex-direction:column">
         <div class="card-hd" style="margin-bottom:8px">
           <strong style="font-size:13.5px">📓 我的笔记本 (${books.length})</strong>

@@ -1,4 +1,4 @@
-# 28考研全周期打卡 · 西大844（v1.0.0）
+# 28考研全周期打卡 1.0 · 西大844
 
 纯静态离线优先 PWA，面向 **2028 年全国硕士研究生招生考试**（西南大学 · 085401 新一代电子信息技术专硕：考研数学二、西大 844 信号与系统、考研英语二、考研政治）。
 
@@ -21,16 +21,27 @@
 ```text
 28考研打卡应用/
 ├── index.html                   # 单页入口
-├── sw.js                        # 分层离线缓存 Service Worker (v1.0.0)
+├── sw.js                        # 分层离线缓存 Service Worker
 ├── manifest.json                # PWA 清单
 ├── app/
 │   ├── main.js                  # 路由、顶栏、全局搜索、主题与事件总线
 │   ├── core/                    # 状态存储、云同步、计时器、弹窗/PDF批注、知识树数据、动效等
 │   ├── pages/                   # 各功能模块独立页面
 │   └── styles/                  # tokens.css / layout.css / components.css
-├── src/core/math-pretty.js      # 离线数学公式印刷体渲染引擎
-├── real-exams/                  # 真题扫描图与解析 PDF（151 文件）
-├── vocab-pdf-v7/                # 6026 词库每日/单元 PDF（207 文件）
-├── practice-vault/              # 内置练习库索引
-└── *.js / *.json / *.png        # 离线静态数据包与第三方库
+└── assets/
+    ├── data/                    # 课表、考卷、知识库、词库与绘图数据
+    ├── icons/                   # PWA 图标
+    ├── vendor/                  # 第三方静态依赖
+    └── study/
+        ├── practice-index.json  # 内置练习入口清单
+        ├── real-exams/          # 151 份历年真题图片与解析
+        └── vocabulary/          # 207 份重点词汇 PDF
 ```
+
+在项目目录执行 `python -m http.server 8000`，用浏览器打开
+`http://localhost:8000/`。正式入口也支持 GitHub Pages 项目子路径。
+Service Worker 预缓存应用入口与核心模块，资料按访问缓存，听力音频在线播放。
+
+英语专项与西大 844 独立模拟卷可从自由练习库打开。具备公开传播授权后才能随公开站点发布
+额外资料及其索引。模拟卷复用考试拆封与计时，答题卡和成绩齐备后开放对应解析。
+学习进度和本机附件可通过设置中的本地备份迁移。

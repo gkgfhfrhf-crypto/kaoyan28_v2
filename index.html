@@ -6,21 +6,21 @@
   <meta name="theme-color" content="#0284C7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="28考研打卡" />
-  <title>28考研全周期打卡 · 西大844 / 数二 / 英语二 / 政治</title>
-  <link rel="manifest" href="./manifest.json?v=1.0.0" />
-  <link rel="icon" type="image/png" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app/styles/tokens.css?v=1.0.0" />
-  <link rel="stylesheet" href="./app/styles/layout.css?v=1.0.0" />
-  <link rel="stylesheet" href="./app/styles/components.css?v=1.0.0" />
+  <title>28考研全周期打卡 1.0 · 西大844 / 数二 / 英语二 / 政治</title>
+  <link rel="manifest" href="./manifest.json?v=1.0-audit-1" />
+  <link rel="icon" type="image/png" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./app/styles/tokens.css?v=1.0-audit-1" />
+  <link rel="stylesheet" href="./app/styles/layout.css?v=1.0-audit-1" />
+  <link rel="stylesheet" href="./app/styles/components.css?v=1.0-audit-1" />
   <!-- 离线第三方库与核心静态数据资产 -->
-  <script defer src="./chart.umd.js"></script>
-  <script defer src="./lucide.min.js"></script>
-  <script defer src="./pdf.min.js"></script>
-  <script src="./schedule-data.js?v=1.0.0"></script>
+  <script defer src="./assets/vendor/chart.umd.js"></script>
+  <script defer src="./assets/vendor/lucide.min.js"></script>
+  <script defer src="./assets/vendor/pdf.min.js"></script>
+  <script src="./assets/data/schedule-data.js?v=1.0-audit-1"></script>
   <script>window.SCHEDULE_DATA = typeof SCHEDULE_DATA !== "undefined" ? SCHEDULE_DATA : [];</script>
-  <script src="./exam-vault-meta.js?v=1.0.0"></script>
-  <script src="./src/core/math-pretty.js?v=1.0.0"></script>
+  <script src="./assets/data/exam-vault-meta.js?v=1.0-audit-1"></script>
+  <script src="./app/core/math-pretty.js?v=1.0-audit-1"></script>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -31,7 +31,7 @@
         <div class="brand" id="btnBrandHome" role="button" tabindex="0">
           <span class="brand-logo"><i data-lucide="graduation-cap" class="topbar-ico-lg"></i></span>
           <div class="brand-text">
-            <div class="brand-title">28考研全周期打卡 · 西大844 <span style="font-size:10.5px;font-weight:700;opacity:.75;margin-left:4px">v1.0</span></div>
+            <div class="brand-title">28考研全周期打卡 · 西大844 <span style="font-size:10.5px;font-weight:700;opacity:.75;margin-left:4px" data-app-version>v1.0</span></div>
             <div class="brand-sub">2026.11.23 – 2027.12.18 · 391天逐日规划（预计初试第一天，具体以官方通知为准）</div>
           </div>
         </div>
@@ -66,12 +66,13 @@
             <i data-lucide="panel-left" class="topbar-ico"></i><span>分屏</span>
           </button>
           <div class="dropdown-wrap">
-            <button id="btnSettingsMenu" class="dock-btn" type="button" title="云同步、备份与界面设置">
+            <button id="btnSettingsMenu" aria-expanded="false" aria-controls="settingsDropdown" class="dock-btn" type="button" title="云同步、备份与界面设置">
               <span id="syncStatusDot" class="sync-dot"></span>
               <i data-lucide="sliders-horizontal" class="topbar-ico"></i>
               <span>数据与设置</span>
             </button>
             <div id="settingsDropdown" class="dropdown-menu hidden">
+              <div class="dropdown-group-title">28考研打卡 <span data-app-version>v1.0</span></div>
               <div class="dropdown-group-title">☁️ 同步与备份</div>
               <button type="button" data-action="open-sync">云同步设置 (GitHub Gist)</button>
               <button type="button" data-action="export-backup">导出本地完整备份 (.json)</button>
@@ -171,6 +172,6 @@
   <div id="modalRoot"></div>
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
 
-  <script type="module" src="./app/main.js?v=1.0.0"></script>
+  <script type="module" src="./app/main.js?v=1.0-audit-1"></script>
 </body>
 </html>
