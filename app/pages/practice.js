@@ -1,4 +1,4 @@
-import { isCetItem } from "../core/cet.js";
+import { cetExpired, isCetItem } from "../core/cet.js";
 /* 28考研全周期打卡 · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
 import { idbDelete, idbGetAll, idbPut, lsGet, lsSet } from "../core/storage.js";
 import { loadBuiltinPracticeIndex, practiceIndexFailed } from "../core/data-loader.js";
@@ -139,11 +139,24 @@ export async function batchImportPracticeFiles(files, subject, category) {
   return ok;
 }
 
-export async function renderPracticePage(host, onBadgeRefresh) {
+export async function renderPracticePage(host, onBadgeRefresh, renderCet) {
   const items = await listAllPracticeItems();
-  const filtered = items.filter(it => {
-    if (uiState.sub !== "all" && it.subject !== uiState.sub) return false;
-    if (uiState.cat !== "all" && (mediaType(it) === "audio" ? "audio" : it.category) !== uiState.cat) return false;
+  if (!host.isConnected) return;
+  const cetAvailable = Boolean(renderCet) && !cetExpired();
+  if (!cetAvailable && uiState.sub === "cet") filterPracticeSubject("all");
+  const showCet = uiState.sub === "cet";
+  const subjects = Object.values(SUBJECT_META).flatMap(subject =>
+    subject.id === "english" && cetAvailable ? [subject, { id: "cet", short: "四级英语" }] : [subject]
+  );
+  const subjectItems = showCet ? [] : items.filter(item => uiState.sub === "all" || item.subject === uiState.sub);
+  const categoryOf = item => mediaType(item) === "audio" ? "audio" : item.category;
+  const subjectCategories = uiState.sub === "all" || showCet ? [] :
+    PRACTICE_CATS.filter(category => subjectItems.some(item => categoryOf(item) === category.id));
+  if (uiState.cat !== "all" && !subjectCategories.some(category => category.id === uiState.cat)) {
+    uiState.cat = "all";
+  }
+  const filtered = subjectItems.filter(it => {
+    if (uiState.cat !== "all" && categoryOf(it) !== uiState.cat) return false;
     if (uiState.status === "todo" && it.done) return false;
     if (uiState.status === "done" && !it.done) return false;
     if (uiState.q && !`${it.title} ${it.name}`.toLowerCase().includes(uiState.q.toLowerCase())) return false;
@@ -157,15 +170,15 @@ export async function renderPracticePage(host, onBadgeRefresh) {
           <h2 class="card-title">📂 我的自由练习库</h2>
           <p class="card-sub">独立于 180 套正式考卷 · 支持批量拖拽/多选 PDF、图片或听力，支持首页「临时换任务」按分类挑选，点开直接站内批注阅读</p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style='display:${showCet ? "none" : "flex"};align-items:center;gap:8px;flex-wrap:wrap'>
           <button id="btnOpenAiPrompt" type="button" class="btn sm soft">✨ AI 出题/模板提示词</button>
           <button id="btnPracticeAutoGrade" type="button" class="btn sm">🎯 万能自动打分</button>
           <span class="badge ok">共 ${items.length} 份</span>
         </div>
       </div>
 
-      ${practiceIndexFailed ? '<p class="card-sub" role="status">内置资料暂时无法加载，本机资料仍可用。 <button class="btn sm" id="btnRetryPracticeIndex" type="button">重试</button></p>' : ""}
-      <div id="practiceDropZone" style="border:2px dashed var(--border-strong);border-radius:14px;padding:14px;background:var(--bg-subtle);display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px">
+      ${!showCet && practiceIndexFailed ? '<p class="card-sub" role="status">内置资料暂时无法加载，本机资料仍可用。 <button class="btn sm" id="btnRetryPracticeIndex" type="button">重试</button></p>' : ""}
+      <div id="practiceDropZone" style="border:2px dashed var(--border-strong);border-radius:14px;padding:14px;background:var(--bg-subtle);display:${showCet ? "none" : "flex"};flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px">
         <select id="impSub" class="select">
           <option value="math">考研数学二</option>
           <option value="signal">西大 844 信号</option>
@@ -185,14 +198,12 @@ export async function renderPracticePage(host, onBadgeRefresh) {
 
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
         <div class="pill-tabs">
-          <button class="pill-tab ${uiState.sub === "all" ? "is-active" : ""}" data-fsub="all">全部科目</button>
-          ${Object.values(SUBJECT_META).map(s => `<button class="pill-tab ${uiState.sub === s.id ? "is-active" : ""}" data-fsub="${s.id}">${s.short}</button>`).join("")}
+          ${subjects.map(s => `<button class="pill-tab ${uiState.sub === s.id ? "is-active" : ""}" data-fsub="${s.id}">${s.short}</button>`).join("")}
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-          <div class="pill-tabs">
-            <button class="pill-tab ${uiState.cat === "all" ? "is-active" : ""}" data-fcat="all">全部分类</button>
-            ${PRACTICE_CATS.map(c => `<button class="pill-tab ${uiState.cat === c.id ? "is-active" : ""}" data-fcat="${c.id}">${c.label}</button>`).join("")}
-          </div>
+        <div style='display:${showCet ? "none" : "flex"};flex-wrap:wrap;gap:8px;align-items:center'>
+          ${subjectCategories.length ? `<div class="pill-tabs" aria-label="当前科目分类">
+            ${subjectCategories.map(c => `<button class="pill-tab ${uiState.cat === c.id ? "is-active" : ""}" data-fcat="${c.id}">${c.label}</button>`).join("")}
+          </div>` : ""}
           <select id="selPracStatus" class="select" style="padding:5px 9px;font-size:12px">
             <option value="all" ${uiState.status === "all" ? "selected" : ""}>全部状态</option>
             <option value="todo" ${uiState.status === "todo" ? "selected" : ""}>未做</option>
@@ -202,7 +213,8 @@ export async function renderPracticePage(host, onBadgeRefresh) {
         </div>
       </div>
 
-      <div class="task-list">
+      ${showCet ? '<div id="practiceCetContent"></div>' : ""}
+      <div class="task-list ${showCet ? "hidden" : ""}">
         ${filtered.length ? filtered.map(it => {
           const sm = SUBJECT_META[it.subject] || SUBJECT_META.general;
           const type = mediaType(it);
@@ -240,7 +252,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
     </div>
 
     <!-- 底部双栏伴学区：四科统计看板 + 智能命名归类指南 -->
-    <div class="grid-2">
+    <div class="grid-2 ${showCet ? "hidden" : ""}">
       <div class="card tone-sky">
         <div class="card-hd" style="margin-bottom:10px">
           <div>
@@ -287,7 +299,13 @@ export async function renderPracticePage(host, onBadgeRefresh) {
     </div>
   `;
 
-  const rerender = () => { if (onBadgeRefresh) onBadgeRefresh(); renderPracticePage(host, onBadgeRefresh); };
+  const rerender = () => { if (onBadgeRefresh) onBadgeRefresh(); renderPracticePage(host, onBadgeRefresh, renderCet); };
+  host.querySelectorAll("[data-fsub]").forEach(button => button.addEventListener("click", () => {
+    uiState.sub = uiState.sub === button.dataset.fsub ? "all" : button.dataset.fsub;
+    uiState.cat = "all";
+    rerender();
+  }));
+  if (showCet) return renderCet(host.querySelector("#practiceCetContent"));
   host.querySelector("#btnRetryPracticeIndex")?.addEventListener("click", async e => {
     e.currentTarget.disabled = true;
     await loadBuiltinPracticeIndex({ retry: true });
@@ -318,13 +336,12 @@ export async function renderPracticePage(host, onBadgeRefresh) {
   dz.addEventListener("dragleave", () => { dz.style.borderColor = "var(--border-strong)"; });
   dz.addEventListener("drop", e => { e.preventDefault(); dz.style.borderColor = "var(--border-strong)"; handleFiles(e.dataTransfer.files); });
 
-  host.querySelectorAll("[data-fsub]").forEach(b => b.addEventListener("click", () => { uiState.sub = b.dataset.fsub; rerender(); }));
-  host.querySelectorAll("[data-fcat]").forEach(b => b.addEventListener("click", () => { uiState.cat = b.dataset.fcat; rerender(); }));
+  host.querySelectorAll("[data-fcat]").forEach(b => b.addEventListener("click", () => { uiState.cat = uiState.cat === b.dataset.fcat ? "all" : b.dataset.fcat; rerender(); }));
   host.querySelector("#selPracStatus").addEventListener("change", e => { uiState.status = e.target.value; rerender(); });
   host.querySelector("#inpPracSearch").addEventListener("input", e => {
     const pos = e.target.selectionStart || e.target.value.length;
     uiState.q = e.target.value;
-    renderPracticePage(host, onBadgeRefresh).then(() => {
+    renderPracticePage(host, onBadgeRefresh, renderCet).then(() => {
       const el = host.querySelector("#inpPracSearch");
       if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
     });
