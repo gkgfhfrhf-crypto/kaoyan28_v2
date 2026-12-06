@@ -1,3 +1,4 @@
+import { isCetItem } from "../core/cet.js";
 /* 28考研全周期打卡 · 我的自由练习库（内置压缩包资源 + 本机 IndexedDB 批量导入，支持原页批注阅读） */
 import { idbDelete, idbGetAll, idbPut, lsGet, lsSet } from "../core/storage.js";
 import { loadBuiltinPracticeIndex, practiceIndexFailed } from "../core/data-loader.js";
@@ -24,8 +25,9 @@ export async function listAllPracticeItems(options) {
     ...builtin.map(x => Object.assign({ source: "builtin" }, x, { done: Boolean(doneMap[x.id]) })),
     ...local.map(x => Object.assign({ source: "local" }, x, { done: Boolean(doneMap[x.id]) }))
   ];
-  merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  return merged;
+  const result = merged.filter(item => !isCetItem(item));
+  result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return result;
 }
 
 export function togglePracticeDone(id, done) {
@@ -274,7 +276,7 @@ export async function renderPracticePage(host, onBadgeRefresh) {
         <div class="rule-chip-list">
           <div><span class="badge math">数学二</span> 文件名含：数二 / 高数 / 线代 / 积分 / 微分方程 / 严选题</div>
           <div><span class="badge signal">西大844</span> 文件名含：844 / 信号 / 傅里叶 / 拉氏 / Z变换 / 卷积</div>
-          <div><span class="badge english">英语二</span> 文件名含：英语 / 阅读 / 作文 / 完型 / 翻译 / 四级</div>
+          <div><span class="badge english">英语二</span> 文件名含：英语 / 阅读 / 作文 / 完型 / 翻译</div>
           <div><span class="badge politics">政治</span> 文件名含：政治 / 肖八 / 肖四 / 马原 / 毛中特 / 史纲</div>
         </div>
         <div class="row" style="margin-top:12px">

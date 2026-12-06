@@ -1,3 +1,6 @@
+import { idbGetAll } from "./core/storage.js";
+import { cetExpired, CET_END, isCetItem } from "./core/cet.js";
+import { expireCet, getCetCatalog, renderCetPage } from "./pages/cet.js";
 import { APP_BUILD_TAG, RELEASE_ID } from "./core/version.js";
 /* 28考研全周期打卡 · 主入口与路由调度器 */
 import { daysUntil, downloadText, esc, EXAM_DATE, todayIso } from "./core/utils.js";
@@ -120,6 +123,7 @@ async function renderView(mainView) {
   document.body.setAttribute("data-route-theme", currentRoute.startsWith("subject:") ? "" : currentRoute);
   if (currentRoute === "today") await renderTodayPage(mainView, navigate);
   else if (currentRoute === "vocab") await renderVocabPage(mainView);
+  else if (currentRoute === "cet") await renderCetPage(mainView);
   else if (currentRoute === "practice") await renderPracticePage(mainView, refreshBadges);
   else if (currentRoute.startsWith("subject:")) await renderSubjectPage(mainView, currentRoute.split(":")[1], navigate);
   else if (currentRoute === "exams") renderStandardExamsPage(mainView, navigate);
@@ -132,6 +136,7 @@ async function renderView(mainView) {
 }
 
 export function navigate(route, opts = {}) {
+  if (route === "cet" && cetExpired()) route = "today";
   if (route === "retest" && isRetestLocked()) {
     sidebar.classList.remove("is-open");
     sidebarBackdrop.classList.add("hidden");
@@ -324,6 +329,23 @@ window.addEventListener("kaoyan28:timer-done", e => {
   }
 });
 timerEngine.syncMiniPill();
+const cetNav = document.getElementById("navCetEnglish");
+const cleanCet = () => {
+  if (!cetExpired()) return;
+  cetNav.classList.add("hidden");
+  expireCet().catch(() => {});
+};
+window.addEventListener("cet-expired", () => {
+  if (currentRoute === "cet") navigate("today");
+  else if (currentMode === "checkin") renderCurrent();
+});
+if (!cetExpired()) {
+  Promise.all([getCetCatalog(), idbGetAll("practice_files")]).then(([catalog, local]) => {
+    if (!cetExpired() && (catalog.length || local.some(isCetItem))) cetNav.classList.remove("hidden");
+  });
+  setTimeout(cleanCet, CET_END - Date.now());
+} else cleanCet();
+document.addEventListener("visibilitychange", cleanCet);
 initAutoSync(renderCurrent);
 renderCurrent();
 

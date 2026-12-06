@@ -1,3 +1,4 @@
+import { withoutCetSchedule } from "./cet.js";
 /* 28考研全周期打卡 · 统一状态中心（内置计划 / AI重排覆盖 / 双向改期联动 / 本地持久化） */
 import { todayIso } from "./utils.js";
 
@@ -73,8 +74,9 @@ export function rebuildScheduleIndex() {
   for (const k of Object.keys(SCHEDULE_MAP)) delete SCHEDULE_MAP[k];
   for (const d of src) {
     if (!d || !d.date) continue;
-    SCHEDULE_DAYS.push(d);
-    SCHEDULE_MAP[d.date] = d;
+    const day = withoutCetSchedule(d);
+    SCHEDULE_DAYS.push(day);
+    SCHEDULE_MAP[d.date] = day;
   }
 }
 rebuildScheduleIndex();

@@ -1,5 +1,5 @@
 /* Offline application shell. Study resources cache only when opened. */
-/* sw-release: 1.0-audit-4 */
+/* sw-release: 1.0-cet-2 */
 importScripts("./app/core/cache-version.js");
 const APP_CACHE = "kaoyan28-app-" + self.KAOYAN_CACHE_VERSION;
 const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
@@ -7,7 +7,7 @@ const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
 const SHELL = [
   "./index.html", "./manifest.json",
   "./app/styles/tokens.css", "./app/styles/layout.css", "./app/styles/components.css",
-  "./app/main.js",
+  "./app/main.js", "./app/core/cet.js", "./app/pages/cet.js",
   "./app/core/audio.js", "./app/core/auto-grade.js", "./app/core/cache-version.js", "./app/core/data-loader.js",
   "./app/core/effects.js", "./app/core/knowledge-trees.js", "./app/core/math-pretty.js",
   "./app/core/modal.js", "./app/core/storage.js", "./app/core/sync.js",
@@ -42,6 +42,10 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+  if (Date.now() >= Date.parse("2026-12-12T11:20:00+08:00") && url.pathname.includes("/assets/study/english/cet/")) {
+    event.respondWith(new Response("Gone", { status: 410 }));
+    return;
+  }
   if (req.headers.has("Range") || req.destination === "audio" || /\.(?:mp3|aac|m4a|wav|ogg|opus|flac)$/i.test(url.pathname)) return;
   const isVersioned = url.searchParams.has("v");
   const isDataScript = /\/assets\/data\/.*\.js$/i.test(url.pathname);

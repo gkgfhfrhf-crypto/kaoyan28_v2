@@ -1,3 +1,4 @@
+import { isCetItem } from "../core/cet.js";
 import { filterPracticeSubject, listAllPracticeItems } from "./practice.js";
 /* 28考研全周期打卡 · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
 import { ensureSignalPages } from "../core/data-loader.js";
@@ -99,7 +100,7 @@ export async function renderSubjectPage(host, subId, navigate) {
 
   let allFiles = [];
   if (subId === "english") {
-    allFiles = (await listAllPracticeItems()).filter(f => f.subject === "english");
+    allFiles = (await listAllPracticeItems()).filter(f => f.subject === "english" && !isCetItem(f));
   }
 
   const subTone = subId === "math" ? "tone-sky" : (subId === "signal" ? "tone-teal" : (subId === "english" ? "tone-amber" : "tone-violet"));
