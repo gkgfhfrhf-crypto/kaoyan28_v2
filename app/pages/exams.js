@@ -162,6 +162,284 @@ function matchStdStage(phase, f) {
   return true;
 }
 
+function cleanPaperSubText(raw) {
+  let s = String(raw || "").trim();
+  // Remove internal prefix like "数学第1套｜" / "844第14套｜" / "原创模拟#01｜" / "信号模拟#01｜" / "早年拓展#01｜"
+  s = s.replace(/^[^｜|]+[｜|]\s*/, "");
+  // Remove internal study-plan artifacts like "(P1-P67)" "(P1-完)" "(具体规则届时定)" "（3h闭卷）" "（3h）" "（150分）" "（100分）"
+  s = s.replace(/[（(][^（）()]*?(?:P1-|具体规则届时定|3h闭卷|3h|150分|100分|90分钟)[^（）()]*?[）)]/g, "");
+  s = s.replace(/（\s*·\s*）|\(\s*\)|（\s*）/g, "");
+  s = s.replace(/^[：:\s]+|[：:\s]+$/g, "");
+  return s.trim();
+}
+
+function buildOfficialPaperHeader(paper, origKey, showAns) {
+  const subj = String(paper.subject || "");
+  const pt = String(paper.paperType || "mock");
+  const rawTitle = String(paper.title || "");
+  const rawShort = String(paper.shortTitle || rawTitle);
+  const phase = String(paper.phase || "");
+  const year = Number(paper.examYear) || Number((rawTitle.match(/(19\d{2}|20\d{2})年/) || [])[1]) || 0;
+  const isMath = subj.includes("数学");
+  const isSignal = subj.includes("844") || subj.includes("信号");
+  const isEnglish = subj.includes("英语");
+  const totalScore = paper.totalScore || (isEnglish ? 100 : 150);
+  const durationMin = paper.durationMin || (pt === "chapter" ? 90 : 180);
+
+  const subjectCode = isMath ? "302" : isSignal ? "844" : isEnglish ? "204" : "—";
+  const subjectFormal = isMath ? "数学（二）" : isSignal ? "信号与系统" : isEnglish ? "英语（二）" : subj;
+  const docSuffix = showAns ? "参考答案与解析" : "试题";
+
+  let secretTag = "全国硕士研究生招生考试";
+  let kindLabel = "全真模拟试卷";
+  let mainTitle = "";
+  let subTitle = "";
+  let editionNote = "";
+
+  const cleanSub = cleanPaperSubText(rawShort || rawTitle);
+
+  if (pt === "real_full" || pt === "real_pdf" || pt === "real_shell") {
+    kindLabel = "历年真题";
+    if (isMath || isEnglish) {
+      secretTag = "绝密 ★ 启用前";
+      mainTitle = year ? `${year}年全国硕士研究生招生考试` : "全国硕士研究生招生考试历年真题";
+      subTitle = `${subjectFormal}${docSuffix}`;
+    } else if (isSignal) {
+      secretTag = "西南大学硕士研究生招生考试自命题科目";
+      const isPeer = /同源名校/.test(rawTitle);
+      const setMatch = rawTitle.match(/第\s*(\d+)\s*套/);
+      const setTxt = setMatch ? `（第 ${setMatch[1]} 套）` : "";
+      mainTitle = isPeer ? "西南大学 844 同源名校硕士研究生招生考试真题" : "西南大学硕士研究生招生考试历年真题";
+      subTitle = `844 信号与系统${docSuffix}${setTxt}`;
+    } else {
+      secretTag = "绝密 ★ 启用前";
+      mainTitle = year ? `${year}年全国硕士研究生招生考试` : "全国硕士研究生招生考试真题";
+      subTitle = `${subjectFormal}${docSuffix}`;
+    }
+  } else if (pt === "chapter") {
+    kindLabel = "章节专项测试卷";
+    secretTag = isSignal ? "西南大学 844 专业课 · 章节专项测试（吴大正第5版）" : "全国硕士研究生招生考试 · 章节专项测试";
+    mainTitle = isSignal
+      ? "西南大学 844 信号与系统章节专项测试卷"
+      : isMath
+        ? "考研数学（二）章节专项测试卷"
+        : `${subjectFormal}章节专项测试卷`;
+    // Clean chapter subtitle e.g. "高数 Ch.1 函数、极限与连续（纯本章母题）"
+    let chap = rawShort
+      .replace(/^西大844\s*/, "")
+      .replace(/（吴大正第5版\s*·\s*纯本章）/g, "")
+      .replace(/（(?:纯本章母题|80%本章[^）]*|数二核心高频章)）/g, "")
+      .trim();
+    subTitle = `${chap || cleanSub}${showAns ? " · 参考答案与解析" : ""}`;
+  } else {
+    // mock papers: distinguish 考前冲刺预测卷 / 全真模拟试卷 / 阶段综合测试卷
+    const isSprint = /冲刺|考前|终极|压轴|预测|最后3套|觉醒/.test(rawTitle + phase);
+    const isFullSim = !isSprint && (/全真模拟|完整数二/.test(rawTitle) || origKey.startsWith("ext-sig-") || origKey.startsWith("ext-sim-"));
+    const isStage = !isSprint && !isFullSim && /一轮基础|二轮基础|强化|验收|复盘/.test(rawTitle + phase);
+    if (isSprint) {
+      kindLabel = "考前冲刺预测卷";
+      secretTag = isSignal ? "西南大学自命题科目 · 考前冲刺预测" : "全国硕士研究生招生考试 · 考前冲刺预测";
+      mainTitle = isSignal
+        ? "西南大学 2028 年硕士研究生招生考试考前冲刺预测卷"
+        : "2028年全国硕士研究生招生考试考前冲刺预测卷";
+    } else if (isStage) {
+      kindLabel = "阶段综合测试卷";
+      secretTag = isSignal ? "西南大学 844 专业课 · 阶段综合测试" : "2028年全国硕士研究生招生考试 · 阶段测试";
+      mainTitle = isSignal
+        ? "西南大学 844 信号与系统阶段综合测试卷"
+        : isMath
+          ? "2028年考研数学（二）阶段综合测试卷"
+          : "2028年考研英语（二）阶段综合测试卷";
+    } else {
+      kindLabel = "全真模拟试卷";
+      secretTag = isSignal ? "西南大学自命题科目 · 全真模拟" : "全国硕士研究生招生考试 · 全真模拟";
+      mainTitle = isSignal
+        ? "西南大学 2028 年硕士研究生招生考试全真模拟试卷"
+        : "2028年全国硕士研究生招生考试全真模拟试卷";
+    }
+
+    // Build clean, concise subtitle & edition note without duplicated subject names
+    let ed = cleanSub
+      .replace(/^(?:信号强化一轮一轮强化总复盘与验收|信号强化一轮时域模块综合复盘[^：:]*)[：:]\s*/, "")
+      .replace(/^(?:英语一轮强化验收卷|英语二轮强化验收卷|英语冲刺模考[①-⑩]|英语终极模考[①-⑩])/, "")
+      .replace(/^(?:西大冲刺模拟[①-⑩]|考前全真模考[①-⑩]|考前终极模考[①-⑩])/, "")
+      .replace(/^(?:一轮强化验收[①-⑩]|二轮强化验收[①-⑩])/, "")
+      .replace(/（高数118\+线代32\s*·?\s*）|（Ch\.1–9\s*·?\s*）/g, "")
+      .replace(/\s*·\s*$/, "")
+      .trim();
+
+    // Normalize edition label
+    if (isMath && /^高数|^线代|^数二|^纯高数|^完整数二|^冲刺模拟|^《/.test(ed)) {
+      editionNote = ed;
+    } else if (isSignal) {
+      editionNote = ed.replace(/^西大844/, "").replace(/^信号/, "").trim();
+      if (editionNote && !/^(?:一轮|二轮|时域|全真|冲刺|基础|强化|考前)/.test(editionNote)) {
+        editionNote = ed;
+      }
+    } else if (isEnglish) {
+      editionNote = ed.replace(/^考研英语（二）/, "").trim();
+    } else {
+      editionNote = ed;
+    }
+
+    subTitle = `${subjectFormal}${docSuffix}`;
+  }
+
+  const instructions = isEnglish
+    ? [
+        "答题前，考生须认真核对科目代码（204）与试卷页数，在答题纸规定区域工整作答。",
+        "客观题（完形填空、阅读理解、新题型）请在答题卡对应题号处规范填涂或标明选项字母。",
+        "英译汉与写作部分须字迹工整、卷面整洁，严格控制时间分配。"
+      ]
+    : isSignal
+      ? [
+          "答题前请核对科目代码（844），按吴大正《信号与线性系统分析》（第5版）规范符号作答。",
+          "计算与分析题须写清中文结论前缀（零输入响应 / 零状态响应 / 全响应）、收敛域（ROC）及末尾 ε(t) 或 u[k]。",
+          "全卷闭卷限时作答，独立完成后交卷录分再对照标准解析逐题复盘。"
+        ]
+      : [
+          "答题前请核对科目代码（302）与试卷结构，所有解答须写在答题纸指定位置。",
+          "选择题每题只有一个符合题意的选项；填空题直接写出最简最终结果，不必写出演算过程。",
+          "解答题（含证明题）须写出文字说明、演算步骤或推证过程，跳步或漏写前提条件将酌情扣分。"
+        ];
+
+  const modalTitle = `${kindLabel} · ${mainTitle.replace(/^2028年/, "")}${editionNote ? `（${editionNote}）` : ""}${showAns ? " · 参考答案" : ""}`;
+
+  return {
+    secretTag,
+    subjectCode,
+    kindLabel,
+    mainTitle,
+    subTitle,
+    editionNote,
+    totalScore,
+    durationMin,
+    blueprint: paper.blueprint || "",
+    instructions,
+    modalTitle,
+    isEnglish
+  };
+}
+
+function formatExamSectionHeading(heading) {
+  const h = String(heading || "").trim();
+  if (!h) return "";
+  // Normalize Chinese exam section header punctuation & standard instruction line
+  const clean = h
+    .replace(/（/g, "：")
+    .replace(/）$/g, "。")
+    .replace(/：([^：]+)：/g, "：$1（");
+  let note = "";
+  if (/选择题/.test(h) && /填空题/.test(h)) {
+    note = "选择题每题仅有一项符合题意；填空题请直接写出最简最终结果。";
+  } else if (/选择题/.test(h) && !/下列每题/.test(h)) {
+    note = "下列每题给出的四个选项中，只有一个选项是符合题目要求的。";
+  } else if (/填空题/.test(h) && !/请将答案/.test(h)) {
+    note = "请将最简最终答案填写在题中横线上。";
+  } else if (/解答题|计算/.test(h) && !/写出文字说明/.test(h)) {
+    note = "解答应写出文字说明、证明过程或演算步骤。";
+  }
+  return `<div class="ep-sec-hd"><span class="ep-sec-title">${esc(h)}</span>${note ? `<span class="ep-sec-note">${esc(note)}</span>` : ""}</div>`;
+}
+
+// Parse A/B/C/D options from a multiple-choice question HTML so they align in a real-exam grid
+function splitChoiceQuestion(rawQ) {
+  const q = String(rawQ || "");
+  if (/<svg\b|<table\b/i.test(q)) return null;
+  // Locate the first option marker (A. or (A)) preceded by <br> or full-width/normal space
+  const mFirst = q.match(/(?:<br\s*\/?>|[\s　])(?:\(A\)|A\.)\s*/);
+  if (!mFirst || mFirst.index < 6) return null;
+  const stem = q.slice(0, mFirst.index).replace(/(?:<br\s*\/?>|\s)+$/i, "");
+  const optRegion = q.slice(mFirst.index).replace(/^(?:<br\s*\/?>|\s)+/i, "");
+
+  // Split into A, B, C, D chunks
+  const markerRe = /(?:^|<br\s*\/?>|[\s　]{1,})(?:\(([A-D])\)|([A-D])\.)\s*/g;
+  const hits = [];
+  let m;
+  while ((m = markerRe.exec(optRegion)) !== null) {
+    const letter = m[1] || m[2];
+    // Ensure strict A -> B -> C -> D progression
+    const expected = ["A", "B", "C", "D"][hits.length];
+    if (letter === expected) {
+      hits.push({ letter, start: m.index, contentStart: markerRe.lastIndex, parenStyle: Boolean(m[1]) });
+      if (hits.length === 4) break;
+    }
+  }
+  if (hits.length !== 4) return null;
+
+  const options = hits.map((h, idx) => {
+    const rawVal = optRegion.slice(h.contentStart, idx < 3 ? hits[idx + 1].start : optRegion.length)
+      .replace(/(?:<br\s*\/?>|[\s　])+$/i, "")
+      .trim();
+    const plain = rawVal.replace(/<[^>]+>/g, "").replace(/&[a-z]+;/gi, "x");
+    return { letter: h.letter, html: rawVal, plainLen: plain.length, parenStyle: h.parenStyle };
+  });
+
+  if (options.some(o => !o.html)) return null;
+  const maxLen = Math.max(...options.map(o => o.plainLen));
+  const cols = maxLen <= 14 ? 4 : maxLen <= 30 ? 2 : 1;
+  return { stem, options, cols };
+}
+
+function formatExamAnswerHtml(rawAns, isEnglish) {
+  let html = String(rawAns || "").trim();
+  if (!html) return "";
+  const fmt = isEnglish ? (s => s) : formatMathInline;
+  // Normalize structured solution headings into crisp real-book answer blocks
+  const hasDivs = /<div\b/i.test(html);
+  const rendered = fmt(html);
+  return `<div class="ep-ans-panel${hasDivs ? " is-structured" : ""}">${rendered}</div>`;
+}
+
+function renderExamQuestionHtml(it, secHeading, showAns, isEnglish) {
+  const no = String(it.no || "").trim();
+  const pts = it.pts;
+  const isEssay = /解答|计算|综合|分析|证明|翻译|写作|Translation|Writing/i.test(secHeading || "") || Number(pts) >= 10;
+  let qRaw = String(it.q || "").trim();
+
+  // Strip duplicate leading score like "（10 分）" / "（12 分）" / "（15 分）" / "（20 分）"
+  qRaw = qRaw.replace(/^（\s*\d+(?:\.\d+)?\s*分\s*）\s*/, "");
+  // Strip redundant inline "【单选】" / "【填空】" tag since section heading already states it
+  qRaw = qRaw.replace(/^【(?:单选|填空)】\s*/, "");
+
+  const fmt = isEnglish ? (s => s) : formatMathInline;
+  const parsedChoice = !isEnglish ? splitChoiceQuestion(qRaw) : null;
+
+  let bodyHtml = "";
+  if (parsedChoice) {
+    const optGridCls = `ep-opts ep-opts-${parsedChoice.cols}`;
+    bodyHtml = `
+      <div class="ep-q-stem">${fmt(parsedChoice.stem)}</div>
+      <div class="${optGridCls}">
+        ${parsedChoice.options.map(o => `
+          <div class="ep-opt">
+            <span class="ep-opt-key">${o.parenStyle ? `(${o.letter})` : `${o.letter}.`}</span>
+            <span class="ep-opt-val">${fmt(o.html)}</span>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  } else {
+    bodyHtml = `<div class="ep-q-stem">${fmt(qRaw)}</div>`;
+  }
+
+  const ptsTag = isEssay && pts ? `<span class="ep-q-pts">（本题满分 ${esc(pts)} 分）</span>` : "";
+  const noLabel = /^\d+$/.test(no) ? `${no}.` : no;
+
+  return `
+    <div class="ep-q-item${isEssay ? " is-essay" : ""}">
+      <div class="ep-q-row">
+        <span class="ep-q-no">${esc(noLabel)}</span>
+        <div class="ep-q-content">
+          ${ptsTag ? `<div class="ep-q-meta-line">${ptsTag}</div>` : ""}
+          ${bodyHtml}
+          ${showAns && it.a ? formatExamAnswerHtml(it.a, isEnglish) : ""}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 async function openPaperViewer(origKey, title, showAns, pdf) {
   if (pdf) {
     return openPdfReader({
@@ -187,54 +465,90 @@ async function openPaperViewer(origKey, title, showAns, pdf) {
       Number.isInteger(year) && year >= 1987 && year <= 2026) {
     return openPdfReader({
       src: `./assets/study/real-exams/sol-${year}.pdf`,
-      title: `${year} 年数学二 · ${year === 2024 ? "答案速查" : "答案与解析"}`,
+      title: `${year} 年全国硕士研究生招生考试 · 数学（二）${year === 2024 ? "答案速查" : "参考答案与解析"}`,
       pdfKey: `exam::${origKey}::answer`
     });
   }
 
   const hasImgPages = Array.isArray(paper.imagePages) && paper.imagePages.length > 0;
   const hasSections = Array.isArray(paper.sections) && paper.sections.length > 0;
+  const hdr = buildOfficialPaperHeader(paper, origKey, showAns);
 
   openModal({
-    title: `${showAns ? "🔑 标准答案与解析 · " : "📄 电子原卷 · "}${paper.title || title}`,
+    title: hdr.modalTitle,
     wide: true,
     bodyHtml: `
-      <div style="display:flex;flex-direction:column;gap:12px">
-        ${paper.badge ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="badge sky">${esc(paper.badge)}</span>${paper.difficultyLabel ? `<span class="badge amber">${esc(paper.difficultyLabel)}</span>` : ""}</div>` : ""}
-        ${paper.blueprint ? `<div class="card-sub">${esc(paper.blueprint)}</div>` : ""}
-        ${showAns && paper.noBuiltInAns ? `<div class="card" style="padding:10px 12px;background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.35);font-size:12.5px">💡 该年官方真题暂未内置文字解析，作答完成后可使用「录分 / AI批改」拍照自动批改并生成逐题解析。</div>` : ""}
+      <div id="examPaperPrintRoot" class="exam-paper-sheet${hdr.isEnglish ? " ep-is-english" : ""}${showAns ? " ep-is-ans" : ""}">
+        <div class="ep-topbar-actions">
+          <span class="ep-kind-pill">${esc(hdr.kindLabel)}</span>
+          <button type="button" class="btn sm ghost" id="btnPrintExamPaper">🖨️ 打印 / 导出 A4 试卷</button>
+        </div>
+
+        <header class="ep-header">
+          <div class="ep-header-top">
+            <span class="ep-secret">${esc(hdr.secretTag)}</span>
+            <span class="ep-code">科目代码：<strong>${esc(hdr.subjectCode)}</strong></span>
+          </div>
+          <h1 class="ep-main-title">${esc(hdr.mainTitle)}</h1>
+          <h2 class="ep-sub-title">${esc(hdr.subTitle)}</h2>
+          ${hdr.editionNote ? `<div class="ep-edition-note">—— ${esc(hdr.editionNote)} ——</div>` : ""}
+          <div class="ep-double-rule"></div>
+          <div class="ep-meta-bar">
+            <span>考试时间：<strong>${esc(hdr.durationMin)}</strong> 分钟</span>
+            <span class="ep-meta-sep">｜</span>
+            <span>试卷满分：<strong>${esc(hdr.totalScore)}</strong> 分</span>
+            ${hdr.blueprint ? `<span class="ep-meta-sep">｜</span><span class="ep-meta-bp">${esc(hdr.blueprint)}</span>` : ""}
+          </div>
+          ${hasSections ? `
+            <div class="ep-notice-box">
+              <div class="ep-notice-hd">考生注意事项</div>
+              <ol class="ep-notice-list">
+                ${hdr.instructions.map(line => `<li>${esc(line)}</li>`).join("")}
+              </ol>
+            </div>
+          ` : ""}
+        </header>
+
+        ${showAns && paper.noBuiltInAns ? `<div class="ep-tip-banner">💡 该年官方真题暂未内置文字解析，作答完成后可使用「录分 / AI批改」拍照自动批改并生成逐题解析。</div>` : ""}
+
         ${hasImgPages ? `
-          <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="ep-img-pages">
             ${paper.imagePages.map((imgSrc, idx) => `
-              <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff">
-                <div style="padding:6px 12px;background:var(--bg-subtle);border-bottom:1px solid var(--border);font-size:12px;font-weight:700;color:var(--text-muted)">第 ${idx + 1} / ${paper.imagePages.length} 页 · 官方真题原卷</div>
-                <img src="./${esc(imgSrc)}" alt="第${idx + 1}页" loading="lazy" style="display:block;width:100%;height:auto" />
-              </div>
+              <figure class="ep-img-page">
+                <figcaption class="ep-img-cap">第 ${idx + 1} 页（共 ${paper.imagePages.length} 页）</figcaption>
+                <img src="./${esc(imgSrc)}" alt="第${idx + 1}页" loading="lazy" />
+              </figure>
             `).join("")}
           </div>
         ` : ""}
-        ${hasSections ? paper.sections.map(sec => `
-          <div class="card" style="padding:12px">
-            <strong style="font-size:13.5px">${esc(sec.heading || "")}</strong>
-            <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
-              ${(sec.items || []).map(it => `
-                <div style="padding:10px 12px;border-radius:8px;background:var(--bg-subtle)">
-                  <div style="font-weight:700;font-size:13px">${esc(it.no || "")}${it.pts ? `（${esc(it.pts)}分）` : ""}</div>
-                  <div style="margin-top:5px;line-height:1.75">${formatMathInline(it.q || "")}</div>
-                  ${showAns && it.a ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);color:var(--ok);line-height:1.7">${formatMathInline(it.a)}</div>` : ""}
+
+        ${hasSections ? `
+          <div class="ep-sections">
+            ${paper.sections.map(sec => `
+              <section class="ep-section">
+                ${formatExamSectionHeading(sec.heading || "")}
+                <div class="ep-q-list">
+                  ${(sec.items || []).map(it => renderExamQuestionHtml(it, sec.heading || "", showAns, hdr.isEnglish)).join("")}
                 </div>
-              `).join("")}
-            </div>
+              </section>
+            `).join("")}
           </div>
-        `).join("") : ""}
+          <footer class="ep-footer">
+            <span>—— ${showAns ? "参考答案与解析完" : "全卷试题完"} ——</span>
+          </footer>
+        ` : ""}
+
         ${paper.shellGuideHtml ? `
-          <div class="card" style="padding:12px 14px;background:var(--bg-subtle)">
-            <strong style="font-size:13px">📋 考场实战节奏与复盘指南</strong>
-            <ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.65">${paper.shellGuideHtml}</ul>
+          <div class="ep-shell-guide">
+            <div class="ep-shell-guide-hd">📋 考场实战节奏与复盘指南</div>
+            <ul>${paper.shellGuideHtml}</ul>
           </div>
         ` : ""}
       </div>
-    `
+    `,
+    onMount(wrap) {
+      wrap.querySelector("#btnPrintExamPaper")?.addEventListener("click", () => window.print());
+    }
   });
 }
 
