@@ -380,6 +380,24 @@ export function mountTopbarParticles(headerEl) {
   topbarEng.draw(performance.now() / 1000);
 }
 
+const PAGE_PARTICLE_THEMES = {
+  today:      { light: ["rgb(217,119,6)", "rgb(245,158,11)", "rgb(180,83,9)"],     dark: ["rgb(254,243,199)", "rgb(251,191,36)", "rgb(245,158,11)"], halo: "rgba(245,158,11,", glow: "rgba(251,191,36," },
+  math:       { light: ["rgb(37,99,235)", "rgb(14,165,233)", "rgb(3,105,161)"],    dark: ["rgb(224,242,254)", "rgb(96,165,250)", "rgb(56,189,248)"], halo: "rgba(56,189,248,", glow: "rgba(37,99,235," },
+  signal:     { light: ["rgb(13,148,136)", "rgb(20,184,166)", "rgb(8,145,178)"],   dark: ["rgb(204,251,241)", "rgb(45,212,191)", "rgb(34,211,238)"], halo: "rgba(45,212,191,", glow: "rgba(8,145,178," },
+  english:    { light: ["rgb(202,138,4)", "rgb(234,179,8)", "rgb(217,119,6)"],     dark: ["rgb(254,249,195)", "rgb(250,204,21)", "rgb(245,158,11)"], halo: "rgba(234,179,8,",  glow: "rgba(245,158,11," },
+  politics:   { light: ["rgb(124,58,237)", "rgb(168,85,247)", "rgb(109,40,217)"],  dark: ["rgb(243,232,255)", "rgb(192,132,252)", "rgb(167,139,250)"], halo: "rgba(168,85,247,", glow: "rgba(124,58,237," },
+  vocab:      { light: ["rgb(79,70,229)", "rgb(99,102,241)", "rgb(124,58,237)"],   dark: ["rgb(224,231,255)", "rgb(129,140,248)", "rgb(167,139,250)"], halo: "rgba(99,102,241,", glow: "rgba(79,70,229," },
+  practice:   { light: ["rgb(5,150,105)", "rgb(16,185,129)", "rgb(13,148,136)"],   dark: ["rgb(209,250,229)", "rgb(52,211,153)", "rgb(45,212,191)"], halo: "rgba(16,185,129,", glow: "rgba(5,150,105," },
+  exams:      { light: ["rgb(234,88,12)", "rgb(249,115,22)", "rgb(225,29,72)"],    dark: ["rgb(255,237,213)", "rgb(251,146,60)", "rgb(251,113,133)"], halo: "rgba(249,115,22,", glow: "rgba(244,63,94," },
+  "ext-exams":{ light: ["rgb(67,56,202)", "rgb(99,102,241)", "rgb(37,99,235)"],    dark: ["rgb(224,231,255)", "rgb(129,140,248)", "rgb(96,165,250)"], halo: "rgba(99,102,241,", glow: "rgba(59,130,246," },
+  timer:      { light: ["rgb(180,83,9)", "rgb(217,119,6)", "rgb(245,158,11)"],     dark: ["rgb(254,243,199)", "rgb(251,191,36)", "rgb(245,158,11)"], halo: "rgba(245,158,11,", glow: "rgba(217,119,6," },
+  resources:  { light: ["rgb(15,118,110)", "rgb(6,182,212)", "rgb(20,184,166)"],   dark: ["rgb(207,250,254)", "rgb(34,211,238)", "rgb(45,212,191)"], halo: "rgba(6,182,212,",  glow: "rgba(13,148,136," },
+  calendar:   { light: ["rgb(2,132,199)", "rgb(56,189,248)", "rgb(37,99,235)"],    dark: ["rgb(224,242,254)", "rgb(56,189,248)", "rgb(96,165,250)"], halo: "rgba(56,189,248,", glow: "rgba(2,132,199," },
+  retest:     { light: ["rgb(29,78,216)", "rgb(59,130,246)", "rgb(79,70,229)"],    dark: ["rgb(219,234,254)", "rgb(96,165,250)", "rgb(129,140,248)"], halo: "rgba(59,130,246,", glow: "rgba(79,70,229," },
+  notes:      { light: ["rgb(219,39,119)", "rgb(244,114,182)", "rgb(236,72,153)"], dark: ["rgb(252,231,243)", "rgb(244,114,182)", "rgb(244,63,94)"], halo: "rgba(244,114,182,", glow: "rgba(236,72,153," },
+  plotter:    { light: ["rgb(2,132,199)", "rgb(14,165,233)", "rgb(71,85,105)"],    dark: ["rgb(224,242,254)", "rgb(56,189,248)", "rgb(148,163,184)"], halo: "rgba(14,165,233,", glow: "rgba(2,132,199," }
+};
+
 export function mountGlobalParticles() {
   startAnimLoop();
   if (document.getElementById("globalParticlesCanvas")) return;
@@ -399,17 +417,21 @@ export function mountGlobalParticles() {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const want = W < 640 ? 95 : 190;
+    const want = W < 640 ? 120 : 230;
     while (pts.length < want) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 0.04 + Math.random() * 0.18;
+      const spd = 0.04 + Math.random() * 0.2;
+      const soft = Math.random() > 0.76;
       pts.push({
         x: Math.random() * W, y: Math.random() * H,
         vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        r: 0.65 + Math.random() * 1.9, ph: Math.random() * Math.PI * 2,
-        fadeSpd: 0.25 + Math.random() * 0.75, sway: 0.2 + Math.random() * 0.6,
-        swayAmp: 0.05 + Math.random() * 0.13, tone: Math.random(),
-        soft: Math.random() > 0.72
+        r: soft ? (1.4 + Math.random() * 1.3) : (0.5 + Math.random() * 1.05),
+        ph: Math.random() * Math.PI * 2,
+        fadeSpd: 0.28 + Math.random() * 0.85,
+        sway: 0.22 + Math.random() * 0.65,
+        swayAmp: 0.05 + Math.random() * 0.14,
+        tone: Math.random(),
+        soft
       });
     }
     if (pts.length > want) pts.length = want;
@@ -425,55 +447,53 @@ export function mountGlobalParticles() {
 
       const dark = isDarkMode();
       const sub = document.body.getAttribute("data-subject-theme") || "";
+      const route = document.body.getAttribute("data-route-theme") || "today";
+      const pal = PAGE_PARTICLE_THEMES[sub || route] || PAGE_PARTICLE_THEMES.today;
+      const cols = dark ? pal.dark : pal.light;
+
       ctx.clearRect(0, 0, W, H);
 
-      let c1, c2, c3, haloCol;
-      if (sub === "signal") {
-        c1 = dark ? "rgb(204,251,241)" : "rgb(94,234,212)";
-        c2 = dark ? "rgb(45,212,191)" : "rgb(20,184,166)";
-        c3 = "rgb(13,148,136)";
-        haloCol = "rgba(45,212,191,";
-      } else if (sub === "english") {
-        c1 = dark ? "rgb(254,243,199)" : "rgb(252,211,77)";
-        c2 = dark ? "rgb(251,191,36)" : "rgb(245,158,11)";
-        c3 = "rgb(217,119,6)";
-        haloCol = dark ? "rgba(251,191,36," : "rgba(245,158,11,";
-      } else if (sub === "politics") {
-        c1 = dark ? "rgb(237,233,254)" : "rgb(196,181,253)";
-        c2 = dark ? "rgb(192,132,252)" : "rgb(139,92,246)";
-        c3 = dark ? "rgb(124,58,237)" : "rgb(109,40,217)";
-        haloCol = dark ? "rgba(192,132,252," : "rgba(139,92,246,";
-      } else {
-        c1 = dark ? "rgb(186,230,253)" : "rgb(245,158,11)";
-        c2 = dark ? "rgb(56,189,248)" : "rgb(217,119,6)";
-        c3 = dark ? "rgb(37,99,235)" : "rgb(251,146,60)";
-        haloCol = dark ? "rgba(56,189,248," : "rgba(245,158,11,";
-      }
+      // 与全屏沙漏背景同款呼吸星云光晕（随页面自动换色）
+      const cx = W * 0.54, cy = H * 0.34;
+      const rad = Math.min(W, H) * 0.62;
+      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      halo.addColorStop(0, `${pal.halo}${dark ? "0.14)" : "0.09)"}`);
+      halo.addColorStop(0.5, `${pal.glow}${dark ? "0.06)" : "0.035)"}`);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, W, H);
 
+      // 与全屏沙漏背景同款圆润呼吸星尘粒子 + 柔光浮尘
       for (const p of pts) {
-        p.x += (p.vx + Math.sin(t * p.sway + p.ph) * p.swayAmp) * 1.85;
-        p.y += (p.vy + Math.cos(t * p.sway * 0.8 + p.ph) * p.swayAmp) * 1.85;
+        p.x += (p.vx + Math.sin(t * p.sway + p.ph) * p.swayAmp) * 1.45;
+        p.y += (p.vy + Math.cos(t * p.sway * 0.75 + p.ph) * p.swayAmp) * 1.45;
         if (p.x < -10) p.x = W + 10;
         if (p.x > W + 10) p.x = -10;
         if (p.y < -10) p.y = H + 10;
         if (p.y > H + 10) p.y = -10;
 
-        const twk = 0.5 + 0.5 * Math.sin(t * (p.fadeSpd * 2.2) + p.ph);
+        const wave = 0.5 + 0.5 * Math.sin(t * p.fadeSpd + p.ph);
+        const fade = Math.pow(wave, 1.85);
+        if (fade < 0.02) continue;
+
         if (p.soft) {
-          const gr = p.r * 2.4;
+          const gr = p.r * 2.5;
           const dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
-          dg.addColorStop(0, `${haloCol}${((dark ? 0.36 : 0.42) * twk).toFixed(3)})`);
-          dg.addColorStop(1, "rgba(255,255,255,0)");
+          const aSoft = (dark ? 0.38 : 0.28) * fade;
+          dg.addColorStop(0, `${pal.halo}${aSoft.toFixed(3)})`);
+          dg.addColorStop(1, "rgba(0,0,0,0)");
           ctx.globalAlpha = 1;
           ctx.fillStyle = dg;
           ctx.beginPath();
           ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.globalAlpha = dark ? (0.20 + 0.52 * twk) : (0.24 + 0.52 * twk);
-          ctx.fillStyle = p.tone < 0.35 ? c1 : (p.tone < 0.72 ? c2 : c3);
-          const pd = p.r * 1.9;
-          ctx.fillRect(p.x - p.r, p.y - p.r, pd, pd);
+          ctx.globalAlpha = (dark ? 0.62 : 0.44) * fade;
+          ctx.fillStyle = p.tone < 0.34 ? cols[0] : (p.tone < 0.70 ? cols[1] : cols[2]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }

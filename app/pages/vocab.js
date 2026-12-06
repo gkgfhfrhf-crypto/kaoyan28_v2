@@ -37,13 +37,15 @@ function syncSession(plan) {
 }
 
 export function openDailyVocabPdf(date, dayNo = getDailyVocabPlan(date)?.dayNo) {
+  const todayDayNo = getDailyVocabPlan(date)?.dayNo || 0;
   if (!Number.isInteger(dayNo) || dayNo < 1 || dayNo > 40) return;
   const first = (dayNo - 1) * 4 + 1;
   return openPdfReader({
     src: `./assets/study/vocabulary/day-${dayNo}.pdf`,
     title: `Day ${dayNo}（单元 ${first}–${first + 3}）重点单词 PDF`,
     pdfKey: `vocab_day_${dayNo}`,
-    legacyPdfKey: getDailyVocabPlan(date)?.dayNo === dayNo ? `vocab::${date}` : ""
+    legacyPdfKey: todayDayNo === dayNo ? `vocab::${date}` : "",
+    vocabNav: { kind: "day", dayNo, unitNo: 0, catId: "all", todayDayNo }
   });
 }
 
@@ -300,15 +302,31 @@ export async function renderVocabPage(host) {
   host.querySelectorAll("[data-vmode]").forEach(b => b.addEventListener("click", () => { vState.mode = b.dataset.vmode; vState.reveal = false; vState.dictFeedback = ""; rerender(); }));
   host.querySelector("#btnResetSessionQueue")?.addEventListener("click", () => { vState.sessionSkipped.clear(); vState.sessionRetry = []; rerender(); });
   host.querySelector("#btnOpenDayPdf")?.addEventListener("click", () => openDailyVocabPdf(date));
-  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({ src: "./assets/study/vocabulary/all.pdf", title: "6026 全库重点 PDF", pdfKey: "vocab_all" }));
+  host.querySelector("#btnOpenAllPdf")?.addEventListener("click", () => openPdfReader({
+    src: "./assets/study/vocabulary/all.pdf",
+    title: "6026 全库重点 PDF",
+    pdfKey: "vocab_all",
+    vocabNav: { kind: "all", catId: "all", dayNo: 0, unitNo: 0, todayDayNo: plan?.dayNo || 0 }
+  }));
   host.querySelectorAll("[data-vocab-unit-pdf]").forEach(button => button.addEventListener("click", () => {
     const number = Number(button.dataset.vocabUnitPdf);
-    openPdfReader({ src: `./assets/study/vocabulary/unit-${number}.pdf`, title: `单元 ${number} · 单词 PDF`, pdfKey: `vocab_unit_${number}` });
+    const unit = data.units[number - 1];
+    openPdfReader({
+      src: `./assets/study/vocabulary/unit-${number}.pdf`,
+      title: `单元 ${number}${unit ? ` · ${unit.label}` : ""} 单词 PDF`,
+      pdfKey: `vocab_unit_${number}`,
+      vocabNav: { kind: "unit", unitNo: number, dayNo: Math.ceil(number / 4), catId: unit?.category || "all", todayDayNo: plan?.dayNo || 0 }
+    });
   }));
   host.querySelectorAll("[data-vocab-category-pdf]").forEach(button => button.addEventListener("click", () => {
     const id = button.dataset.vocabCategoryPdf;
     const group = data.groups.find(entry => entry.id === id);
-    if (group) openPdfReader({ src: `./assets/study/vocabulary/${id}.pdf`, title: `${group.label} · 单词 PDF`, pdfKey: `vocab_category_${id}` });
+    if (group) openPdfReader({
+      src: `./assets/study/vocabulary/${id}.pdf`,
+      title: `${group.label} · 单词 PDF`,
+      pdfKey: `vocab_category_${id}`,
+      vocabNav: { kind: "category", catId: id, dayNo: 0, unitNo: 0, todayDayNo: plan?.dayNo || 0 }
+    });
   }));
   host.querySelector("#btnTogglePdfDir")?.addEventListener("click", () => host.querySelector("#vocabPdfDir")?.classList.toggle("hidden"));
   host.querySelectorAll("[data-day-pdf]").forEach(button => button.addEventListener("click", () => {

@@ -1,1 +1,1 @@
-self.KAOYAN_CACHE_VERSION = "1.0-audit-3";
+self.KAOYAN_CACHE_VERSION = "1.0-audit-4";

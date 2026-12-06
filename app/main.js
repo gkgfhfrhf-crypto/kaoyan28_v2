@@ -102,11 +102,15 @@ async function renderView(mainView) {
 
   if (currentMode === "plotter") {
     workspace.classList.add("is-full");
+    document.body.setAttribute("data-subject-theme", "");
+    document.body.setAttribute("data-route-theme", "plotter");
     await renderPlotterPage(mainView);
     return;
   }
   if (currentMode === "notes") {
     workspace.classList.add("is-full");
+    document.body.setAttribute("data-subject-theme", "");
+    document.body.setAttribute("data-route-theme", "notes");
     await renderNotesPage(mainView);
     return;
   }

@@ -77,11 +77,11 @@ html.dark {
 html, body {
   margin: 0;
   padding: 0;
-  background-color: #fff0d4;
+  background-color: #fff4e4;
   background-image:
-    radial-gradient(ellipse 72% 58% at 15% 12%, rgba(255, 168, 76, 0.26), transparent 62%),
-    radial-gradient(ellipse 68% 58% at 88% 84%, rgba(253, 186, 116, 0.24), transparent 62%),
-    linear-gradient(145deg, #ffebd0 0%, #fff3df 50%, #fff7e8 100%);
+    radial-gradient(ellipse 68% 52% at 16% 12%, rgba(251, 191, 114, 0.24), transparent 62%),
+    radial-gradient(ellipse 66% 52% at 86% 86%, rgba(253, 210, 142, 0.22), transparent 62%),
+    linear-gradient(150deg, #fff0d9 0%, #fff6e8 52%, #fffaf2 100%);
   background-attachment: fixed;
   color: var(--text-main);
   font-family: var(--font-sans);
@@ -91,46 +91,121 @@ html, body {
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s ease;
 }
-/* 原版 v189 分科 / 分模块独立柔和氛围底色 */
+/* 按不同页面内容配置清爽浅色系专属底色（明亮护眼、互不单调） */
 body[data-subject-theme="math"] {
-  background-color: #f2f7fd;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(147, 197, 253, 0.26), transparent 62%), linear-gradient(145deg, #edf4ff 0%, #f5f9ff 100%);
+  background-color: #eef5ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(147, 197, 253, 0.28), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(186, 230, 253, 0.26), transparent 64%),
+    linear-gradient(150deg, #e8f2ff 0%, #f1f7ff 52%, #f7fbff 100%);
 }
 body[data-subject-theme="signal"] {
-  background-color: #f0faf8;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(94, 234, 212, 0.24), transparent 62%), linear-gradient(145deg, #e9faf7 0%, #f4fcfb 100%);
+  background-color: #eafaf8;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(94, 234, 212, 0.25), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(165, 243, 252, 0.26), transparent 64%),
+    linear-gradient(150deg, #e4faf7 0%, #eefcfb 52%, #f5fefe 100%);
 }
 body[data-subject-theme="english"] {
-  background-color: #fdf9ee;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(253, 224, 71, 0.24), transparent 62%), linear-gradient(145deg, #fdf6e3 0%, #fffcf2 100%);
+  background-color: #fef9e7;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(253, 224, 71, 0.24), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(254, 240, 138, 0.26), transparent 64%),
+    linear-gradient(150deg, #fef6dc 0%, #fffbe9 52%, #fffdf5 100%);
 }
 body[data-subject-theme="politics"] {
-  background-color: #f7f4fe;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(196, 181, 253, 0.26), transparent 62%), linear-gradient(145deg, #f3eeff 0%, #faf8ff 100%);
+  background-color: #f7f0ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(216, 180, 254, 0.26), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(245, 208, 254, 0.24), transparent 64%),
+    linear-gradient(150deg, #f4ebff 0%, #f9f3ff 52%, #fdf9ff 100%);
 }
 body[data-route-theme="vocab"] {
-  background-color: #f2f4ff;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(165, 180, 252, 0.25), transparent 62%), linear-gradient(145deg, #eef1ff 0%, #f8f9ff 100%);
+  background-color: #f1f0ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(165, 180, 252, 0.26), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(196, 181, 253, 0.24), transparent 64%),
+    linear-gradient(150deg, #ecebff 0%, #f4f3ff 52%, #f9f8ff 100%);
 }
 body[data-route-theme="practice"] {
-  background-color: #effbf5;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(110, 231, 183, 0.24), transparent 62%), linear-gradient(145deg, #eaf9f2 0%, #f5fdf9 100%);
+  background-color: #eafaf2;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(110, 231, 183, 0.25), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(167, 243, 208, 0.25), transparent 64%),
+    linear-gradient(150deg, #e5f9ef 0%, #effcf5 52%, #f6fef9 100%);
+}
+body[data-route-theme="exams"] {
+  background-color: #fff2ec;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(253, 186, 116, 0.24), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(254, 205, 211, 0.24), transparent 64%),
+    linear-gradient(150deg, #ffede5 0%, #fff5f0 52%, #fffaf7 100%);
+}
+body[data-route-theme="ext-exams"] {
+  background-color: #eef2ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(129, 140, 248, 0.22), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(191, 219, 254, 0.25), transparent 64%),
+    linear-gradient(150deg, #e8edff 0%, #f1f4ff 52%, #f8f9ff 100%);
+}
+body[data-route-theme="timer"] {
+  background-color: #fff5df;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(252, 211, 77, 0.25), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(253, 186, 116, 0.22), transparent 64%),
+    linear-gradient(150deg, #fff0d0 0%, #fff7e4 52%, #fffcf3 100%);
+}
+body[data-route-theme="resources"] {
+  background-color: #eaf7f6;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(103, 232, 249, 0.23), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(153, 246, 228, 0.24), transparent 64%),
+    linear-gradient(150deg, #e4f6f4 0%, #eefaf9 52%, #f6fdfc 100%);
 }
 body[data-route-theme="calendar"] {
-  background-color: #eef7fd;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(125, 211, 252, 0.24), transparent 62%), linear-gradient(145deg, #eaf5ff 0%, #f5fbff 100%);
+  background-color: #eaf5ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(125, 211, 252, 0.26), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(191, 219, 254, 0.25), transparent 64%),
+    linear-gradient(150deg, #e4f2ff 0%, #eef7ff 52%, #f6fbff 100%);
 }
 body[data-route-theme="retest"] {
-  background-color: #f3f6ff;
-  background-image: radial-gradient(ellipse 70% 55% at 18% 12%, rgba(147, 197, 253, 0.24), transparent 62%), linear-gradient(145deg, #eef3ff 0%, #f7f9ff 100%);
+  background-color: #eef2ff;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(147, 197, 253, 0.25), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(199, 210, 254, 0.25), transparent 64%),
+    linear-gradient(150deg, #e7eeff 0%, #f0f4ff 52%, #f7f9ff 100%);
+}
+body[data-route-theme="notes"] {
+  background-color: #fdf2f6;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(249, 168, 212, 0.22), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(253, 230, 138, 0.20), transparent 64%),
+    linear-gradient(150deg, #fcecf2 0%, #fef4f7 52%, #fffafc 100%);
+}
+body[data-route-theme="plotter"] {
+  background-color: #eef4fb;
+  background-image:
+    radial-gradient(ellipse 70% 54% at 16% 14%, rgba(147, 197, 253, 0.22), transparent 64%),
+    radial-gradient(ellipse 68% 54% at 86% 86%, rgba(165, 243, 252, 0.22), transparent 64%),
+    linear-gradient(150deg, #e9f1fa 0%, #f1f6fc 52%, #f7fafe 100%);
 }
 html.dark, html.dark body,
 html.dark body[data-subject-theme], html.dark body[data-route-theme] {
   background-color: #0b1220;
   background-image:
-    radial-gradient(ellipse 70% 55% at 18% 15%, rgba(30, 64, 175, 0.20), transparent 60%),
-    radial-gradient(ellipse 68% 58% at 85% 84%, rgba(2, 132, 199, 0.15), transparent 60%);
+    radial-gradient(ellipse 70% 55% at 18% 15%, rgba(30, 64, 175, 0.22), transparent 60%),
+    radial-gradient(ellipse 68% 58% at 85% 84%, rgba(2, 132, 199, 0.16), transparent 60%);
 }
+html.dark body[data-subject-theme="math"] { background-color: #0b162a; }
+html.dark body[data-subject-theme="signal"] { background-color: #091d22; }
+html.dark body[data-subject-theme="english"] { background-color: #18140d; }
+html.dark body[data-subject-theme="politics"] { background-color: #151126; }
+html.dark body[data-route-theme="vocab"] { background-color: #111329; }
+html.dark body[data-route-theme="practice"] { background-color: #091d17; }
+html.dark body[data-route-theme="exams"],
+html.dark body[data-route-theme="timer"] { background-color: #14130f; }
+html.dark body[data-route-theme="notes"] { background-color: #19111c; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--brand); text-decoration: none; }

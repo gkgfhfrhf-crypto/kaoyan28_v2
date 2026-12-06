@@ -14,37 +14,63 @@ const MASTERY_LEVELS = [
 
 let rState = { tab: "formulas", fSub: "all", fQ: "", tSub: "signal", tQ: "", mTab: "en" };
 
-/* ==================== 弹出式真·可视化思维导图知识树页面 ==================== */
+/* ==================== 弹出式真·可视化思维导图知识树 + 右侧知识内容联动工作台 ==================== */
 function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
+  const stripHtml = html => String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
   // 组装思维导图分支：优先使用精心编排的学科知识树 + 自动补充该节点关联印刷体公式分支
-  const baseBranches = (KNOWLEDGE_TREES[node.id] || []).map(b => ({
+  const baseBranches = (KNOWLEDGE_TREES[node.id] || []).map((b, idx) => ({
+    id: `b_${idx}`,
     title: b.title,
     color: b.color || "#2563eb",
-    children: (b.children || []).map(c => ({ label: c.label, html: formatMathInline(esc(c.desc || "")) }))
+    children: (b.children || []).map((c, cIdx) => {
+      const html = formatMathInline(esc(c.desc || ""));
+      return {
+        id: `b_${idx}_c_${cIdx}`,
+        label: c.label,
+        html,
+        plain: `${c.label} ${c.desc || ""}`.toLowerCase(),
+        previewHtml: formatMathInline(esc(String(c.desc || "").replace(/\s+/g, " ").trim().slice(0, 72)))
+      };
+    })
   }));
 
   const relFormulas = (node.fids || [])
     .map(fid => (kb.formulas || []).find(f => f.id === fid))
     .filter(Boolean);
   if (relFormulas.length) {
+    const fIdx = baseBranches.length;
     baseBranches.push({
+      id: `b_${fIdx}`,
       title: `核心公式速览 (${relFormulas.length})`,
       color: "#e11d48",
-      children: relFormulas.map(f => ({
-        label: f.title,
-        html: `${formatMath(f.formula)}${f.tip ? `<div class="card-sub" style="margin-top:4px">💡 ${esc(f.tip)}</div>` : ""}`
-      }))
+      children: relFormulas.map((f, cIdx) => {
+        const html = `${formatMath(f.formula)}${f.tip ? `<div class="card-sub" style="margin-top:6px">💡 ${esc(f.tip)}</div>` : ""}`;
+        return {
+          id: `b_${fIdx}_c_${cIdx}`,
+          label: f.title,
+          html,
+          plain: `${f.title} ${f.formula || ""} ${f.tip || ""}`.toLowerCase(),
+          previewHtml: formatMathInline(esc(stripHtml(f.tip || f.formula || "").slice(0, 68)))
+        };
+      })
     });
   }
 
   let zoom = 1;
+  let dualMode = baseBranches.length >= 2;
+  let activeBranchFilter = "all"; // "all" | branch.id
+  let searchQ = "";
+  let selectedId = ""; // branch.id or child.id
+  let detailOpen = window.innerWidth >= 860;
   const collapsed = new Set();
 
   const ov = document.createElement("div");
   ov.className = "kt-map-overlay";
+  ov.setAttribute("data-kt-theme", subId || "signal");
 
   const getCurLv = () => Math.min(3, Math.max(0, Number(lsGet(TREE_MASTERY_KEY, {})[node.id] || 0)));
+  const totalLeaves = baseBranches.reduce((s, b) => s + b.children.length, 0);
 
   ov.innerHTML = `
     <div class="kt-map-bar">
@@ -53,52 +79,46 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
         <strong style="font-size:15px;color:var(--text-strong)">🌳 ${esc(node.name)}</strong>
         ${node._weight ? `<span class="badge">考纲权重 ${esc(node._weight)}</span>` : ""}
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <input id="inpKtPopSearch" class="input" style="width:190px;padding:4px 10px;font-size:12.5px" placeholder="🔍 筛选分支/知识点/公式…" />
         <div id="ktPopMastery" class="kt-mastery-bar"></div>
         <span style="width:1px;height:18px;background:var(--border)"></span>
+        <button type="button" class="btn sm soft" id="btnKtLayout" title="切换双翼居中布局 / 左到右树状布局">${dualMode ? "↔ 双翼导图" : "→ 树状导图"}</button>
         <button type="button" class="btn sm" id="btnKtExpandAll">📂 全展开</button>
         <button type="button" class="btn sm" id="btnKtCollapseAll">📁 全收起</button>
         <button type="button" class="btn sm" id="btnKtZoomOut">➖</button>
         <span id="ktZoomPct" class="badge tabular">100%</span>
         <button type="button" class="btn sm" id="btnKtZoomIn">➕</button>
-        <button type="button" class="btn sm" id="btnKtZoomReset">🎯 复位</button>
+        <button type="button" class="btn sm" id="btnKtZoomReset">🎯 居中</button>
+        <button type="button" class="btn sm ${detailOpen ? "pri" : ""}" id="btnKtDetailToggle">📖 知识内容</button>
         <button type="button" class="btn sm danger" id="btnKtClose">✕ 关闭</button>
       </div>
     </div>
-    <div id="ktMapStage" class="kt-map-stage">
-      <div id="ktMmCanvas" class="kt-mm-canvas">
-        <svg id="ktMmSvg" class="kt-mm-svg"></svg>
-        <div id="ktMmRoot" class="kt-mm-root">
-          <div class="kt-mm-root-sub">${esc(node._ch || SUBJECT_META[subId]?.name || "")}</div>
-          <div class="kt-mm-root-title">${esc(node.name)}</div>
-        </div>
-        <div id="ktMmBranches" class="kt-mm-branches">
-          ${baseBranches.map((b, bIdx) => `
-            <div class="kt-mm-row" data-bidx="${bIdx}" style="--branch-clr:${esc(b.color)}">
-              <div class="kt-mm-branch" data-toggle-b="${bIdx}" title="点击展开或收起子分支">
-                <span class="kt-mm-branch-title">${esc(b.title)}</span>
-                <span class="kt-mm-branch-toggle" data-btog-lbl="${bIdx}">▾ ${b.children.length}</span>
-              </div>
-              <div class="kt-mm-leaves" data-bleaves="${bIdx}">
-                ${b.children.map(c => `
-                  <div class="kt-mm-leaf">
-                    <div class="kt-mm-leaf-hd">${esc(c.label)}</div>
-                    <div class="kt-mm-leaf-bd">${c.html}</div>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          `).join("")}
-        </div>
+    <div id="ktFilterStrip" class="kt-filter-strip"></div>
+    <div class="kt-workspace">
+      <div id="ktMapStage" class="kt-map-stage">
+        <div id="ktMmCanvas" class="kt-mm-canvas"></div>
       </div>
+      <aside id="ktDetailPane" class="kt-detail-pane ${detailOpen ? "" : "hidden"}">
+        <div class="kt-detail-hd">
+          <div>
+            <strong style="font-size:13.5px;color:var(--text-strong)">📖 知识内容精讲与速跳</strong>
+            <div id="ktDetailStat" class="card-sub" style="margin-top:2px">点击左侧节点直达对应解析 · 点击卡片居中定位导图</div>
+          </div>
+        </div>
+        <div id="ktDetailBody" class="kt-detail-body"></div>
+      </aside>
     </div>
   `;
   const unmount = mountDialog(ov, node.name || "知识树", "#btnKtClose");
 
   const stage = ov.querySelector("#ktMapStage");
   const canvas = ov.querySelector("#ktMmCanvas");
-  const svg = ov.querySelector("#ktMmSvg");
-  const rootBox = ov.querySelector("#ktMmRoot");
+  const filterStrip = ov.querySelector("#ktFilterStrip");
+  const detailPane = ov.querySelector("#ktDetailPane");
+  const detailBody = ov.querySelector("#ktDetailBody");
+  const detailStat = ov.querySelector("#ktDetailStat");
+  const detailToggleBtn = ov.querySelector("#btnKtDetailToggle");
 
   const renderMasteryBar = () => {
     const curLv = getCurLv();
@@ -120,38 +140,89 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
   };
   renderMasteryBar();
 
-  // 绘制平滑 SVG 贝塞尔知识树连线（在未缩放坐标系中精准定位）
+  const getFilteredBranches = () => {
+    const q = searchQ.trim().toLowerCase();
+    const out = [];
+    for (const b of baseBranches) {
+      if (activeBranchFilter !== "all" && b.id !== activeBranchFilter) continue;
+      const bMatch = !q || b.title.toLowerCase().includes(q);
+      const kids = bMatch ? b.children : b.children.filter(c => c.plain.includes(q));
+      if (!q || bMatch || kids.length) {
+        out.push({ ...b, children: kids });
+      }
+    }
+    return out;
+  };
+
+  const renderFilterStrip = () => {
+    filterStrip.innerHTML = `
+      <button type="button" class="kt-fchip ${activeBranchFilter === "all" ? "is-active" : ""}" data-kt-bf="all">全部 (${totalLeaves})</button>
+      ${baseBranches.map(b => `
+        <button type="button" class="kt-fchip ${activeBranchFilter === b.id ? "is-active" : ""}" data-kt-bf="${esc(b.id)}" style="--chip-clr:${esc(b.color)}">
+          <span class="kt-dot" style="background:${esc(b.color)};width:7px;height:7px"></span>
+          <span>${esc(b.title)}</span>
+          <span class="kt-fchip-cnt">${b.children.length}</span>
+        </button>
+      `).join("")}
+    `;
+    filterStrip.querySelectorAll("[data-kt-bf]").forEach(btn => btn.addEventListener("click", () => {
+      const target = btn.dataset.ktBf;
+      activeBranchFilter = (activeBranchFilter === target && target !== "all") ? "all" : target;
+      renderAll(true);
+    }));
+  };
+
+  // 绘制平滑 SVG 贝塞尔连线（支持双翼居中左右展开与传统树状展开）
   const drawEdges = () => {
-    if (!svg || !canvas || !rootBox) return;
+    const svg = canvas.querySelector("#ktMmSvg");
+    const rootBox = canvas.querySelector("#ktMmRoot");
+    if (!svg || !rootBox) return;
     const prevTransform = canvas.style.transform;
     canvas.style.transform = "none";
     const cRect = canvas.getBoundingClientRect();
     const rRect = rootBox.getBoundingClientRect();
-    const rx = rRect.right - cRect.left;
+    const rLeft = rRect.left - cRect.left;
+    const rRight = rRect.right - cRect.left;
     const ry = rRect.top + rRect.height / 2 - cRect.top;
 
     let paths = "";
-    ov.querySelectorAll(".kt-mm-row").forEach(row => {
-      const bIdx = Number(row.dataset.bidx);
-      const clr = baseBranches[bIdx]?.color || "#2563eb";
+    canvas.querySelectorAll(".kt-mm-row").forEach(row => {
+      const isLeft = row.classList.contains("is-left");
+      const clr = row.dataset.bclr || "#2563eb";
       const brEl = row.querySelector(".kt-mm-branch");
       if (!brEl) return;
       const bRect = brEl.getBoundingClientRect();
-      const bx1 = bRect.left - cRect.left;
       const by = bRect.top + bRect.height / 2 - cRect.top;
-      const mx1 = rx + (bx1 - rx) * 0.52;
-      paths += `<path d="M ${rx} ${ry} C ${mx1} ${ry}, ${mx1} ${by}, ${bx1} ${by}" fill="none" stroke="${clr}" stroke-width="2.6" stroke-linecap="round" opacity="0.88" />`;
-
-      const leavesBox = row.querySelector(".kt-mm-leaves");
-      if (leavesBox && !leavesBox.classList.contains("is-collapsed")) {
-        const bx2 = bRect.right - cRect.left;
-        leavesBox.querySelectorAll(".kt-mm-leaf").forEach(lf => {
-          const lRect = lf.getBoundingClientRect();
-          const lx = lRect.left - cRect.left;
-          const ly = lRect.top + lRect.height / 2 - cRect.top;
-          const mx2 = bx2 + (lx - bx2) * 0.52;
-          paths += `<path d="M ${bx2} ${by} C ${mx2} ${by}, ${mx2} ${ly}, ${lx} ${ly}" fill="none" stroke="${clr}" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />`;
-        });
+      if (isLeft) {
+        const bxRight = bRect.right - cRect.left;
+        const mx1 = rLeft + (bxRight - rLeft) * 0.52;
+        paths += `<path d="M ${rLeft} ${ry} C ${mx1} ${ry}, ${mx1} ${by}, ${bxRight} ${by}" fill="none" stroke="${clr}" stroke-width="2.6" stroke-linecap="round" opacity="0.88" />`;
+        const leavesBox = row.querySelector(".kt-mm-leaves");
+        if (leavesBox && !leavesBox.classList.contains("is-collapsed")) {
+          const bxLeft = bRect.left - cRect.left;
+          leavesBox.querySelectorAll(".kt-mm-leaf").forEach(lf => {
+            const lRect = lf.getBoundingClientRect();
+            const lxRight = lRect.right - cRect.left;
+            const ly = lRect.top + lRect.height / 2 - cRect.top;
+            const mx2 = bxLeft + (lxRight - bxLeft) * 0.52;
+            paths += `<path d="M ${bxLeft} ${by} C ${mx2} ${by}, ${mx2} ${ly}, ${lxRight} ${ly}" fill="none" stroke="${clr}" stroke-width="1.8" stroke-linecap="round" opacity="0.58" />`;
+          });
+        }
+      } else {
+        const bxLeft = bRect.left - cRect.left;
+        const mx1 = rRight + (bxLeft - rRight) * 0.52;
+        paths += `<path d="M ${rRight} ${ry} C ${mx1} ${ry}, ${mx1} ${by}, ${bxLeft} ${by}" fill="none" stroke="${clr}" stroke-width="2.6" stroke-linecap="round" opacity="0.88" />`;
+        const leavesBox = row.querySelector(".kt-mm-leaves");
+        if (leavesBox && !leavesBox.classList.contains("is-collapsed")) {
+          const bxRight = bRect.right - cRect.left;
+          leavesBox.querySelectorAll(".kt-mm-leaf").forEach(lf => {
+            const lRect = lf.getBoundingClientRect();
+            const lxLeft = lRect.left - cRect.left;
+            const ly = lRect.top + lRect.height / 2 - cRect.top;
+            const mx2 = bxRight + (lxLeft - bxRight) * 0.52;
+            paths += `<path d="M ${bxRight} ${by} C ${mx2} ${by}, ${mx2} ${ly}, ${lxLeft} ${ly}" fill="none" stroke="${clr}" stroke-width="1.8" stroke-linecap="round" opacity="0.58" />`;
+          });
+        }
       }
     });
 
@@ -167,33 +238,205 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
     ov.querySelector("#ktZoomPct").textContent = `${Math.round(zoom * 100)}%`;
   };
 
-  const syncBranches = () => {
-    ov.querySelectorAll(".kt-mm-row").forEach(row => {
-      const idx = Number(row.dataset.bidx);
-      const isCol = collapsed.has(idx);
-      row.querySelector(`[data-bleaves="${idx}"]`)?.classList.toggle("is-collapsed", isCol);
-      const lbl = row.querySelector(`[data-btog-lbl="${idx}"]`);
-      if (lbl) lbl.textContent = `${isCol ? "▸" : "▾"} ${baseBranches[idx].children.length}`;
-    });
-    requestAnimationFrame(drawEdges);
+  const centerStageOnElement = (el, smooth = true) => {
+    if (!el || !stage) return;
+    const sRect = stage.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const targetLeft = stage.scrollLeft + (eRect.left - sRect.left) - (sRect.width - eRect.width) / 2;
+    const targetTop = stage.scrollTop + (eRect.top - sRect.top) - (sRect.height - eRect.height) / 2;
+    stage.scrollTo({ left: Math.max(0, targetLeft), top: Math.max(0, targetTop), behavior: smooth ? "smooth" : "auto" });
   };
 
-  ov.querySelectorAll("[data-toggle-b]").forEach(el => el.addEventListener("click", () => {
-    const idx = Number(el.dataset.toggleB);
-    if (collapsed.has(idx)) collapsed.delete(idx);
-    else collapsed.add(idx);
-    syncBranches();
-  }));
-  ov.querySelector("#btnKtExpandAll").addEventListener("click", () => { collapsed.clear(); syncBranches(); });
-  ov.querySelector("#btnKtCollapseAll").addEventListener("click", () => { baseBranches.forEach((_, i) => collapsed.add(i)); syncBranches(); });
+  const jumpToDetail = (targetId) => {
+    selectedId = targetId;
+    if (!detailOpen) {
+      detailOpen = true;
+      detailPane.classList.remove("hidden");
+      detailToggleBtn.classList.add("pri");
+      requestAnimationFrame(drawEdges);
+    }
+    canvas.querySelectorAll(".is-selected").forEach(x => x.classList.remove("is-selected"));
+    canvas.querySelector(`[data-node-id="${CSS.escape(targetId)}"]`)?.classList.add("is-selected");
+    detailBody.querySelectorAll(".is-selected").forEach(x => x.classList.remove("is-selected"));
+    const card = detailBody.querySelector(`[data-detail-id="${CSS.escape(targetId)}"]`);
+    if (card) {
+      card.classList.add("is-selected");
+      card.classList.remove("is-flash");
+      void card.offsetWidth;
+      card.classList.add("is-flash");
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
+  const jumpToMapNode = (targetId, branchId) => {
+    selectedId = targetId;
+    if (branchId && collapsed.has(branchId)) {
+      collapsed.delete(branchId);
+      renderAll(false);
+    }
+    canvas.querySelectorAll(".is-selected").forEach(x => x.classList.remove("is-selected"));
+    detailBody.querySelectorAll(".is-selected").forEach(x => x.classList.remove("is-selected"));
+    detailBody.querySelector(`[data-detail-id="${CSS.escape(targetId)}"]`)?.classList.add("is-selected");
+    const nodeEl = canvas.querySelector(`[data-node-id="${CSS.escape(targetId)}"]`);
+    if (nodeEl) {
+      nodeEl.classList.add("is-selected");
+      centerStageOnElement(nodeEl, true);
+    }
+  };
+
+  const renderBranchRowHtml = (b, isLeft) => {
+    const isCol = collapsed.has(b.id);
+    return `
+      <div class="kt-mm-row ${isLeft ? "is-left" : ""}" data-bid="${esc(b.id)}" data-bclr="${esc(b.color)}" style="--branch-clr:${esc(b.color)}">
+        <div class="kt-mm-branch ${selectedId === b.id ? "is-selected" : ""}" data-node-id="${esc(b.id)}" data-jump-branch="${esc(b.id)}" title="点击定位右侧精讲；点数字折叠/展开">
+          <span class="kt-mm-branch-title">${esc(b.title)}</span>
+          <button type="button" class="kt-mm-branch-toggle" data-toggle-bid="${esc(b.id)}" title="展开或收起子分支">${isCol ? "▸" : "▾"} ${b.children.length}</button>
+        </div>
+        <div class="kt-mm-leaves ${isCol ? "is-collapsed" : ""}" data-bleaves="${esc(b.id)}">
+          ${b.children.map(c => `
+            <button type="button" class="kt-mm-leaf ${selectedId === c.id ? "is-selected" : ""}" data-node-id="${esc(c.id)}" data-jump-leaf="${esc(c.id)}" title="点击直接跳转到右侧对应详细内容">
+              <div class="kt-mm-leaf-hd">${esc(c.label)}</div>
+              <div class="kt-mm-leaf-preview">${c.previewHtml}</div>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  };
+
+  const renderAll = (recenter = false) => {
+    renderFilterStrip();
+    const visBranches = getFilteredBranches();
+    const useDual = dualMode && visBranches.length >= 2;
+    canvas.className = `kt-mm-canvas ${useDual ? "is-dual" : "is-tree"}`;
+
+    if (!visBranches.length) {
+      canvas.innerHTML = `<div class="card" style="padding:28px 36px;text-align:center;color:var(--text-muted)">未找到匹配的知识点，请清空关键词或切换「全部」筛选</div>`;
+      detailBody.innerHTML = `<div class="card-sub" style="text-align:center;padding:32px 12px">暂无匹配内容</div>`;
+      detailStat.textContent = "匹配 0 条知识点";
+      return;
+    }
+
+    const rootHtml = `
+      <div id="ktMmRoot" class="kt-mm-root">
+        <div class="kt-mm-root-sub">${esc(node._ch || SUBJECT_META[subId]?.name || "")}</div>
+        <div class="kt-mm-root-title">${esc(node.name)}</div>
+        <div class="kt-mm-root-meta">${visBranches.length} 分支 · ${visBranches.reduce((s, b) => s + b.children.length, 0)} 核心要点</div>
+      </div>
+    `;
+
+    if (useDual) {
+      const splitAt = Math.ceil(visBranches.length / 2);
+      const leftB = visBranches.slice(0, splitAt);
+      const rightB = visBranches.slice(splitAt);
+      canvas.innerHTML = `
+        <svg id="ktMmSvg" class="kt-mm-svg"></svg>
+        <div class="kt-mm-branches is-left-wing">${leftB.map(b => renderBranchRowHtml(b, true)).join("")}</div>
+        ${rootHtml}
+        <div class="kt-mm-branches is-right-wing">${rightB.map(b => renderBranchRowHtml(b, false)).join("")}</div>
+      `;
+    } else {
+      canvas.innerHTML = `
+        <svg id="ktMmSvg" class="kt-mm-svg"></svg>
+        ${rootHtml}
+        <div class="kt-mm-branches">${visBranches.map(b => renderBranchRowHtml(b, false)).join("")}</div>
+      `;
+    }
+
+    // 渲染右侧完整知识内容与公式精讲面板
+    const visLeafCnt = visBranches.reduce((s, b) => s + b.children.length, 0);
+    detailStat.textContent = `显示 ${visBranches.length} 个分支 · ${visLeafCnt} 条精讲（点击任意条居中定位导图）`;
+    detailBody.innerHTML = visBranches.map(b => `
+      <section class="kt-detail-sec" data-detail-id="${esc(b.id)}" style="--branch-clr:${esc(b.color)}">
+        <div class="kt-detail-sec-hd" data-focus-map="${esc(b.id)}" data-focus-bid="${esc(b.id)}">
+          <span class="kt-dot" style="background:${esc(b.color)}"></span>
+          <strong>${esc(b.title)}</strong>
+          <span class="badge tabular" style="margin-left:auto">${b.children.length} 条</span>
+        </div>
+        <div class="kt-detail-cards">
+          ${b.children.map(c => `
+            <article class="kt-detail-card ${selectedId === c.id ? "is-selected" : ""}" data-detail-id="${esc(c.id)}" data-focus-map="${esc(c.id)}" data-focus-bid="${esc(b.id)}">
+              <div class="kt-detail-card-hd">
+                <strong>${esc(c.label)}</strong>
+                <span class="kt-locate-tag">🎯 定位</span>
+              </div>
+              <div class="kt-detail-card-bd">${c.html}</div>
+            </article>
+          `).join("")}
+        </div>
+      </section>
+    `).join("");
+
+    // 绑定导图交互：点数字折叠/展开，点分支/叶子直达右侧对应内容
+    canvas.querySelectorAll("[data-toggle-bid]").forEach(btn => btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const bid = btn.dataset.toggleBid;
+      if (collapsed.has(bid)) collapsed.delete(bid);
+      else collapsed.add(bid);
+      renderAll(false);
+    }));
+    canvas.querySelectorAll("[data-jump-branch]").forEach(el => el.addEventListener("click", () => {
+      jumpToDetail(el.dataset.jumpBranch);
+    }));
+    canvas.querySelectorAll("[data-jump-leaf]").forEach(el => el.addEventListener("click", () => {
+      jumpToDetail(el.dataset.jumpLeaf);
+    }));
+
+    // 绑定右侧内容点击反向定位导图
+    detailBody.querySelectorAll("[data-focus-map]").forEach(el => el.addEventListener("click", () => {
+      jumpToMapNode(el.dataset.focusMap, el.dataset.focusBid);
+    }));
+
+    requestAnimationFrame(() => {
+      drawEdges();
+      if (recenter) {
+        const prevT = canvas.style.transform;
+        canvas.style.transform = "none";
+        const cw = canvas.scrollWidth;
+        const ch = canvas.scrollHeight;
+        canvas.style.transform = prevT;
+        const availW = Math.max(320, stage.clientWidth - 40);
+        const availH = Math.max(280, stage.clientHeight - 40);
+        const fit = Math.min(1, availW / Math.max(1, cw), availH / Math.max(1, ch));
+        applyZoom(Math.max(0.68, Math.min(1, Math.floor(fit * 20) / 20)));
+        centerStageOnElement(canvas.querySelector("#ktMmRoot"), false);
+      }
+      setTimeout(drawEdges, 100);
+    });
+  };
+
+  ov.querySelector("#inpKtPopSearch").addEventListener("input", e => {
+    searchQ = e.target.value;
+    renderAll(false);
+  });
+  ov.querySelector("#btnKtLayout").addEventListener("click", e => {
+    dualMode = !dualMode;
+    e.currentTarget.textContent = dualMode ? "↔ 双翼导图" : "→ 树状导图";
+    renderAll(true);
+  });
+  ov.querySelector("#btnKtExpandAll").addEventListener("click", () => { collapsed.clear(); renderAll(false); });
+  ov.querySelector("#btnKtCollapseAll").addEventListener("click", () => { baseBranches.forEach(b => collapsed.add(b.id)); renderAll(false); });
   ov.querySelector("#btnKtZoomIn").addEventListener("click", () => applyZoom(zoom + 0.1));
   ov.querySelector("#btnKtZoomOut").addEventListener("click", () => applyZoom(zoom - 0.1));
-  ov.querySelector("#btnKtZoomReset").addEventListener("click", () => { applyZoom(1); stage.scrollTo({ left: 0, top: 0, behavior: "smooth" }); });
+  ov.querySelector("#btnKtZoomReset").addEventListener("click", () => {
+    const prevT = canvas.style.transform;
+    canvas.style.transform = "none";
+    const fit = Math.min(1, Math.max(320, stage.clientWidth - 40) / Math.max(1, canvas.scrollWidth), Math.max(280, stage.clientHeight - 40) / Math.max(1, canvas.scrollHeight));
+    canvas.style.transform = prevT;
+    applyZoom(Math.max(0.68, Math.min(1, Math.floor(fit * 20) / 20)));
+    centerStageOnElement(canvas.querySelector("#ktMmRoot"), true);
+  });
+  detailToggleBtn.addEventListener("click", () => {
+    detailOpen = !detailOpen;
+    detailPane.classList.toggle("hidden", !detailOpen);
+    detailToggleBtn.classList.toggle("pri", detailOpen);
+    requestAnimationFrame(drawEdges);
+  });
 
   // 鼠标拖拽平移画布
   let panning = false, startX = 0, startY = 0, origSL = 0, origST = 0;
   stage.addEventListener("mousedown", e => {
-    if (e.target.closest(".kt-mm-branch, button, a")) return;
+    if (e.target.closest(".kt-mm-branch, .kt-mm-leaf, button, a, input")) return;
     panning = true;
     startX = e.clientX; startY = e.clientY;
     origSL = stage.scrollLeft; origST = stage.scrollTop;
@@ -222,11 +465,7 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
   document.addEventListener("keydown", onKey);
   ov.querySelector("#btnKtClose").addEventListener("click", close);
 
-  requestAnimationFrame(() => {
-    drawEdges();
-    // 字体与公式排版稳定后再重绘一次确保连线零偏差
-    setTimeout(drawEdges, 120);
-  });
+  renderAll(true);
 }
 
 export async function renderResourcesPage(host, navigate) {
