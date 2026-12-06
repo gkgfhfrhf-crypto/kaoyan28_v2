@@ -151,11 +151,16 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
   const infoEl = ov.querySelector("#pdfPageInfo");
   const playBtn = ov.querySelector("#btnPdfPlay");
   let zoom = 1;
+  let totalPages = 0;
+  const updatePageBadge = (pn, suffix = "") => {
+    if (!infoEl) return;
+    infoEl.textContent = totalPages ? `第 ${pn} / ${totalPages} 页${suffix}` : "加载中…";
+  };
   ov.querySelector("#selPdfZoom").addEventListener("change", e => {
     const active = area.querySelector(`[data-page="${activePageNum}"]`);
     zoom = Number(e.target.value);
     area.querySelectorAll(".pdf-page-wrap").forEach(page => { page.style.zoom = zoom; });
-    if (active) area.scrollTop = active.offsetTop;
+    if (active) active.scrollIntoView({ block: "start" });
   });
   const spdSel = ov.querySelector("#selPdfSpeed");
   const scratchPane = ov.querySelector("#pdfScratchPane");
@@ -166,9 +171,18 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
     if (ov.isConnected && !scratchText.value && scratchRec?.text) scratchText.value = scratchRec.text;
   });
   let scratchTimer = null;
+  const flushScratch = () => {
+    if (!scratchTimer) return;
+    clearTimeout(scratchTimer);
+    scratchTimer = null;
+    idbPut("pdf_notes", { key: "scratch::" + key, text: scratchText.value, updatedAt: Date.now() });
+  };
   scratchText.addEventListener("input", () => {
     clearTimeout(scratchTimer);
-    scratchTimer = setTimeout(() => idbPut("pdf_notes", { key: "scratch::" + key, text: scratchText.value, updatedAt: Date.now() }), 400);
+    scratchTimer = setTimeout(() => {
+      scratchTimer = null;
+      idbPut("pdf_notes", { key: "scratch::" + key, text: scratchText.value, updatedAt: Date.now() });
+    }, 400);
   });
   ov.querySelector("#btnPdfScratch").addEventListener("click", () => scratchPane.classList.toggle("hidden"));
   const transBar = ov.querySelector("#pdfTransBar");
@@ -300,6 +314,7 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
         const pn = Number(w.dataset.page);
         if (pn !== activePageNum) {
           activePageNum = pn;
+          updatePageBadge(pn);
           const map = lsGet("kaoyan28_pdf_progress_v2", {});
           map[key] = pn;
           lsSet("kaoyan28_pdf_progress_v2", map);
@@ -313,6 +328,7 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
   let observer;
   const close = () => {
     closed = true;
+    flushScratch();
     observer?.disconnect();
     loadTask?.destroy().catch(() => {});
     stopScroll();
@@ -339,7 +355,9 @@ export async function openPdfReader({ src, blob = null, title = "PDF 阅读器",
     loadTask = window.pdfjsLib.getDocument(loadArg);
     const pdf = await loadTask.promise;
     if (closed) return;
-    infoEl.textContent = `共 ${pdf.numPages} 页` + (lastPage > 1 ? ` · 上次看到第 ${lastPage} 页` : "");
+    totalPages = pdf.numPages;
+    activePageNum = Math.min(totalPages, Math.max(1, lastPage));
+    updatePageBadge(activePageNum, lastPage > 1 ? " · 已续读" : "");
     const maxW = Math.min(920, (area.clientWidth || 860) - 36);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 

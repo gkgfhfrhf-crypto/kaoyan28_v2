@@ -1894,9 +1894,19 @@ html.dark .ep-shell-guide { background: #232a36; border-color: #475569; }
     max-width: none;
     border: 0;
     box-shadow: none;
-    background: white;
-    color: black;
+    background: white !important;
+    color: #111 !important;
     padding: 10mm 14mm;
+  }
+  html.dark #examPaperPrintRoot,
+  html.dark #examPaperPrintRoot * {
+    color: #111 !important;
+    border-color: #333 !important;
+  }
+  html.dark #examPaperPrintRoot .ep-notice-box,
+  html.dark #examPaperPrintRoot .ep-ans-panel,
+  html.dark #examPaperPrintRoot .ep-kind-pill {
+    background: #f8fafc !important;
   }
   #examPaperPrintRoot .ep-q-item { break-inside: avoid; }
 }

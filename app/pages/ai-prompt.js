@@ -131,9 +131,11 @@ export function openAiPromptBuilder() {
       const host = wrap.querySelector("#aiPromptHost");
       const render = () => {
         const p = EXAM_PRESETS[sub];
+        const previewChapters = Array.from(selectedChapters).filter(ch => p.chapters.includes(ch));
+        const visibleChapters = showAllChapters ? p.chapters : (previewChapters.length ? previewChapters : [p.chapters[0]]);
         host.innerHTML = `
           <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);font-size:12.5px">
-            已按当前日期进度（<strong>${esc(ctx.phase)}</strong>）自动识别：<strong>${esc(p.name)} · ${esc(ctx.chapter)}</strong>
+            当前目标（<strong>${esc(ctx.phase)}</strong>）：<strong>${esc(p.name)} · ${esc(visibleChapters[0] || p.chapters[0])}</strong>
           </div>
 
           <div>
@@ -156,7 +158,7 @@ export function openAiPromptBuilder() {
               <button type="button" class="btn sm soft" id="btnToggleAllCh">${showAllChapters ? "收起章节 ▴" : "选择更多章节 ▾"}</button>
             </div>
             <div class="pill-tabs">
-              ${(showAllChapters ? p.chapters : [ctx.chapter]).map(ch => `
+              ${visibleChapters.map(ch => `
                 <button type="button" class="pill-tab ${selectedChapters.has(ch) ? "is-active" : ""}" data-pch="${esc(ch)}">${esc(ch)}</button>
               `).join("")}
               ${showAllChapters ? `<button type="button" class="pill-tab" id="btnSelectAllCh">全选本学科</button>` : ""}

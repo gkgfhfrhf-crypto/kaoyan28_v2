@@ -1,7 +1,7 @@
-import { filterPracticeSubject } from "./practice.js";
+import { filterPracticeSubject, listAllPracticeItems } from "./practice.js";
 /* 28考研全周期打卡 · 初试四科专属工作台（英语二含：排期 / 听力音频+原文PDF / 阅读PDF / 手动查词翻译） */
 import { ensureSignalPages } from "../core/data-loader.js";
-import { getEffectiveTasks, idbDelete, idbGetAll, idbPut, SCHEDULE_DAYS, store } from "../core/storage.js";
+import { getEffectiveTasks, idbDelete, idbPut, SCHEDULE_DAYS, store } from "../core/storage.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { manualTranslate } from "../core/translate.js";
 import { esc, fmtBytes, speakWord, SUBJECT_META, todayIso, uid } from "../core/utils.js";
@@ -99,7 +99,7 @@ export async function renderSubjectPage(host, subId, navigate) {
 
   let allFiles = [];
   if (subId === "english") {
-    allFiles = (await idbGetAll("practice_files")).filter(f => f.subject === "english");
+    allFiles = (await listAllPracticeItems()).filter(f => f.subject === "english");
   }
 
   const subTone = subId === "math" ? "tone-sky" : (subId === "signal" ? "tone-teal" : (subId === "english" ? "tone-amber" : "tone-violet"));
@@ -115,7 +115,7 @@ export async function renderSubjectPage(host, subId, navigate) {
           ${subId === "english" ? `<button type="button" class="btn sm pri" id="btnGoVocabCenter">📚 6026 单词中心</button>` : ""}
           ${subId === "english" ? `<button type="button" class="btn sm soft" id="btnGoEnglishPractice">英语专项与听力</button>` : ""}
           ${subId === "signal" ? `<button type="button" class="btn sm pri" id="btnOpenSigPages">💠 浏览 844 高清讲义图库</button>` : ""}
-          ${nextUndone ? `<button type="button" class="btn sm soft" data-jump-day="${nextUndone.date}">跳至下一场 (${nextUndone.date.slice(5)}) →</button>` : ""}
+          <button type="button" class="btn sm soft ${nextUndone ? "" : "hidden"}" id="btnSubNextUndone" data-jump-day="${nextUndone ? nextUndone.date : ""}">${nextUndone ? `跳至下一场 (${nextUndone.date.slice(5)}) →` : ""}</button>
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export async function renderSubjectPage(host, subId, navigate) {
         </div>
         <div class="kpi-card" style="padding:10px 13px">
           <div class="kpi-label">下一待完成</div>
-          <div class="kpi-val tabular" style="font-size:17px;color:var(--brand)">${nextUndone ? nextUndone.date : "已全部完成"}</div>
+          <div id="subNextUndoneKpi" class="kpi-val tabular" style="font-size:17px;color:var(--brand)">${nextUndone ? nextUndone.date : "已全部完成"}</div>
         </div>
       </div>
 
@@ -355,10 +355,21 @@ export async function renderSubjectPage(host, subId, navigate) {
         store.toggleTask(d, tid, ck.checked);
         const nowDone = tasks.filter(x => Boolean(store.state.checkins[x.date]?.[x.task.id]?.done)).length;
         const nowPct = tasks.length ? Math.round((nowDone / tasks.length) * 100) : 0;
+        const nextItem = tasks.find(x => !store.state.checkins[x.date]?.[x.task.id]?.done);
         const subEl = host.querySelector("#subSubtitle");
         if (subEl) subEl.textContent = `全周期共 ${tasks.length} 次排期任务 · 已完成 ${nowDone} 次 (${nowPct}%)`;
         const kpiEl = host.querySelector("#subDoneKpi");
         if (kpiEl) kpiEl.innerHTML = `${nowPct}% <span class="card-sub">${nowDone}/${tasks.length}</span>`;
+        const nextKpi = host.querySelector("#subNextUndoneKpi");
+        if (nextKpi) nextKpi.textContent = nextItem ? nextItem.date : "已全部完成";
+        const nextBtn = host.querySelector("#btnSubNextUndone");
+        if (nextBtn) {
+          nextBtn.classList.toggle("hidden", !nextItem);
+          if (nextItem) {
+            nextBtn.dataset.jumpDay = nextItem.date;
+            nextBtn.textContent = `跳至下一场 (${nextItem.date.slice(5)}) →`;
+          }
+        }
         renderSubCal();
         renderSubList();
       }));
@@ -389,8 +400,10 @@ export async function renderSubjectPage(host, subId, navigate) {
       renderSubjectPage(host, subId, navigate);
     });
   } else if (engTab === "listening") {
-    const audios = allFiles.filter(f => f.category === "audio" || (f.mime || "").startsWith("audio/"));
-    const scripts = allFiles.filter(f => f.category === "transcript");
+    const isAudioItem = f => f.category === "audio" || (f.mime || "").startsWith("audio/") || /\.(?:mp3|aac|m4a|wav|ogg|opus|flac)$/i.test(f.name || f.url || "");
+    const isPdfItem = f => (f.mime || "").includes("pdf") || /\.pdf$/i.test(f.name || f.url || "");
+    const audios = allFiles.filter(isAudioItem);
+    const scripts = allFiles.filter(f => f.category === "transcript" || (isPdfItem(f) && /听力|listening/i.test(`${f.title || ""} ${f.name || ""} ${f.url || ""}`)));
     body.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <label class="btn sm pri">⬆️ 上传听力音频 (MP3/M4A/WAV)<input id="upAudio" type="file" multiple accept="audio/*" class="hidden" /></label>
@@ -416,7 +429,7 @@ export async function renderSubjectPage(host, subId, navigate) {
             ${audios.length ? audios.map(a => `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <button type="button" class="btn sm" style="flex:1;justify-content:flex-start" data-play-audio="${esc(a.id)}">▶ ${esc(a.title)}</button>
-                <button type="button" class="btn sm danger" data-del-eng="${esc(a.id)}">删</button>
+                ${a.source === "local" ? `<button type="button" class="btn sm danger" data-del-eng="${esc(a.id)}">删</button>` : `<span class="badge">内置</span>`}
               </div>
             `).join("") : `<div class="card-sub">暂无音频，点击上方上传 MP3/M4A</div>`}
           </div>
@@ -427,7 +440,7 @@ export async function renderSubjectPage(host, subId, navigate) {
             ${scripts.length ? scripts.map(s => `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <button type="button" class="btn sm soft" style="flex:1;justify-content:flex-start" data-open-epdf="${esc(s.id)}">📖 ${esc(s.title)}</button>
-                <button type="button" class="btn sm danger" data-del-eng="${esc(s.id)}">删</button>
+                ${s.source === "local" ? `<button type="button" class="btn sm danger" data-del-eng="${esc(s.id)}">删</button>` : `<span class="badge">内置</span>`}
               </div>
             `).join("") : `<div class="card-sub">暂无原文 PDF，点击上方上传</div>`}
           </div>
@@ -445,10 +458,14 @@ export async function renderSubjectPage(host, subId, navigate) {
     const audioEl = body.querySelector("#engAudioEl");
     body.querySelectorAll("[data-play-audio]").forEach(b => b.addEventListener("click", () => {
       const item = audios.find(x => x.id === b.dataset.playAudio);
-      if (!item?.blob) return;
-      if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
-      activeAudioUrl = URL.createObjectURL(item.blob);
-      audioEl.src = activeAudioUrl;
+      if (!item || (!item.blob && !item.url)) return;
+      if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = ""; }
+      if (item.blob) {
+        activeAudioUrl = URL.createObjectURL(item.blob);
+        audioEl.src = activeAudioUrl;
+      } else {
+        audioEl.src = item.url;
+      }
       body.querySelector("#curAudioName").textContent = item.title;
       body.querySelector("#audioPlayerBar").classList.remove("hidden");
       audioEl.play().catch(() => {});
@@ -457,7 +474,8 @@ export async function renderSubjectPage(host, subId, navigate) {
     body.querySelector("#btnFwd5").addEventListener("click", () => { audioEl.currentTime += 5; });
     body.querySelector("#selAudioRate").addEventListener("change", e => { audioEl.playbackRate = Number(e.target.value) || 1; });
   } else if (engTab === "reading") {
-    const reads = allFiles.filter(f => f.category === "reading" || ((f.mime || "").includes("pdf") && f.category !== "transcript"));
+    const isPdfItem = f => (f.mime || "").includes("pdf") || /\.pdf$/i.test(f.name || f.url || "");
+    const reads = allFiles.filter(f => f.category === "reading" || (isPdfItem(f) && f.category !== "transcript"));
     body.innerHTML = `
       <div style="margin-bottom:12px">
         <label class="btn sm pri">⬆️ 批量上传英语阅读真题 PDF<input id="upReadPdf" type="file" multiple accept=".pdf" class="hidden" /></label>
@@ -465,10 +483,10 @@ export async function renderSubjectPage(host, subId, navigate) {
       <div class="task-list">
         ${reads.length ? reads.map(r => `
           <div class="task-card sub-english" style="padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between">
-            <div><strong style="font-size:13.5px">${esc(r.title)}</strong><div class="card-sub">${fmtBytes(r.size)}</div></div>
-            <div style="display:flex;gap:6px">
+            <div><strong style="font-size:13.5px">${esc(r.title)}</strong><div class="card-sub">${r.source === "builtin" ? "内置资料库" : fmtBytes(r.size)}</div></div>
+            <div style="display:flex;gap:6px;align-items:center">
               <button type="button" class="btn sm pri" data-open-epdf="${esc(r.id)}">📖 打开阅读/批注</button>
-              <button type="button" class="btn sm danger" data-del-eng="${esc(r.id)}">删</button>
+              ${r.source === "local" ? `<button type="button" class="btn sm danger" data-del-eng="${esc(r.id)}">删</button>` : ""}
             </div>
           </div>
         `).join("") : `<div class="card-sub">暂无阅读 PDF，点击上方批量导入</div>`}
@@ -504,7 +522,7 @@ export async function renderSubjectPage(host, subId, navigate) {
 
   body.querySelectorAll("[data-open-epdf]").forEach(b => b.addEventListener("click", () => {
     const item = allFiles.find(x => x.id === b.dataset.openEpdf);
-    if (item) openPdfReader({ blob: item.blob, title: item.title, pdfKey: "eng::" + item.id });
+    if (item) openPdfReader({ src: item.url || "", blob: item.blob || null, title: item.title, pdfKey: (item.source === "builtin" ? "practice::" : "eng::") + item.id });
   }));
   body.querySelectorAll("[data-del-eng]").forEach(b => b.addEventListener("click", async () => {
     await idbDelete("practice_files", b.dataset.delEng);

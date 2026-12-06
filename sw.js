@@ -1,4 +1,5 @@
 /* Offline application shell. Study resources cache only when opened. */
+/* sw-release: 1.0-audit-3 */
 importScripts("./app/core/cache-version.js");
 const APP_CACHE = "kaoyan28-app-" + self.KAOYAN_CACHE_VERSION;
 const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
@@ -7,7 +8,7 @@ const SHELL = [
   "./index.html", "./manifest.json",
   "./app/styles/tokens.css", "./app/styles/layout.css", "./app/styles/components.css",
   "./app/main.js",
-  "./app/core/audio.js", "./app/core/auto-grade.js", "./app/core/data-loader.js",
+  "./app/core/audio.js", "./app/core/auto-grade.js", "./app/core/cache-version.js", "./app/core/data-loader.js",
   "./app/core/effects.js", "./app/core/knowledge-trees.js", "./app/core/math-pretty.js",
   "./app/core/modal.js", "./app/core/storage.js", "./app/core/sync.js",
   "./app/core/timer.js", "./app/core/translate.js", "./app/core/utils.js", "./app/core/version.js",
@@ -42,13 +43,18 @@ self.addEventListener("fetch", event => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   if (req.headers.has("Range") || req.destination === "audio" || /\.(?:mp3|aac|m4a|wav|ogg|opus|flac)$/i.test(url.pathname)) return;
-  const asset = /\/(?:assets\/(?:vendor|data)\/)|\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i.test(url.pathname);
+  const isVersioned = url.searchParams.has("v");
+  const isDataScript = /\/assets\/data\/.*\.js$/i.test(url.pathname);
+  const asset = !isDataScript && (/\/assets\/vendor\//i.test(url.pathname) || /\.(?:png|jpg|jpeg|svg|webp|woff2?|ttf|pdf)$/i.test(url.pathname));
   event.respondWith((async () => {
     const cache = await caches.open(asset ? STATIC_CACHE : APP_CACHE);
-    const lookup = async () => (await cache.match(req, { ignoreSearch: true })) ||
+    const lookupExact = async () => (await cache.match(req)) ||
+      (asset ? await (await caches.open(APP_CACHE)).match(req) : null);
+    const lookupFallback = async () => (await lookupExact()) ||
+      (await cache.match(req, { ignoreSearch: true })) ||
       (asset ? await (await caches.open(APP_CACHE)).match(req, { ignoreSearch: true }) : null);
     if (asset) {
-      const cached = await lookup();
+      const cached = isVersioned ? await lookupExact() : await lookupFallback();
       if (cached) return cached;
     }
     try {
@@ -58,7 +64,7 @@ self.addEventListener("fetch", event => {
       }
       return response;
     } catch {
-      return (await lookup()) ||
+      return (await lookupFallback()) ||
         (req.mode === "navigate" && await cache.match("./index.html")) || Response.error();
     }
   })());

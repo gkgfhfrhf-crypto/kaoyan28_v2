@@ -5,16 +5,25 @@ import { openModal, openPdfReader, showToast } from "../core/modal.js";
 import { timerEngine } from "../core/timer.js";
 import { esc, formatMathInline, SUBJECT_META } from "../core/utils.js";
 
-let stdState = { sub: "all", stage: "all", status: "all", q: "" };
-let extState = { sub: "all", cat: "all", status: "all", q: "" };
+let stdState = { sub: "all", stage: "all", status: "all", q: "", _focused: false };
+let extState = { sub: "all", cat: "all", status: "all", q: "", _focused: false };
+let stdUnlockWatcher = null;
 
 export function focusExamRoute(origKey) {
   if (origKey.startsWith("ext-")) {
-    extState = { sub: "all", cat: "all", status: "all", q: origKey };
+    extState = { sub: "all", cat: "all", status: "all", q: origKey, _focused: true };
     return "ext-exams";
   }
-  stdState = { sub: "all", stage: "all", status: "all", q: origKey };
+  stdState = { sub: "all", stage: "all", status: "all", q: origKey, _focused: true };
   return "exams";
+}
+
+export function clearExamFocus(route) {
+  if (route === "exams" && stdState._focused) {
+    stdState = { sub: "all", stage: "all", status: "all", q: "", _focused: false };
+  } else if (route === "ext-exams" && extState._focused) {
+    extState = { sub: "all", cat: "all", status: "all", q: "", _focused: false };
+  }
 }
 
 function parseStartHM(timeRange) {
@@ -25,13 +34,14 @@ function parseStartHM(timeRange) {
 
 function fmtCountdown(ms) {
   if (ms <= 0) return "已到开考时间";
-  const totalMin = Math.ceil(ms / 60000);
-  const days = Math.floor(totalMin / 1440);
-  const hrs = Math.floor((totalMin % 1440) / 60);
-  const mins = totalMin % 60;
-  if (days > 0) return `${days} 天 ${hrs} 小时 ${mins} 分`;
-  if (hrs > 0) return `${hrs} 小时 ${mins} 分`;
-  return `${mins} 分钟`;
+  const totalSec = Math.ceil(ms / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad2 = n => String(n).padStart(2, "0");
+  if (days > 0) return `${days} 天 ${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`;
+  return `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`;
 }
 
 function getVaultMeta(origKey) {
@@ -654,6 +664,7 @@ function openPaperGate(item, rerender, navigate) {
   if (!reached) {
     const leftMs = eff.openAt - now;
     const days = Math.max(0, Math.floor(leftMs / 86400000));
+    let gateTick = null;
     openModal({
       title: `🔒 ${meta?.code || "考卷"} · 未到开考时间`,
       bodyHtml: `
@@ -663,9 +674,9 @@ function openPaperGate(item, rerender, navigate) {
             <strong>${esc(meta?.shortTitle || title)}</strong> 已严格密封；到达排期开考时刻 <strong>${esc(eff.openText)}</strong> 后开放二次确认拆封，考前无法提前查看试题。
           </p>
           <div style="padding:12px 16px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);display:inline-flex;flex-direction:column;gap:4px;min-width:260px">
-            <span style="font-size:12px;color:var(--text-muted)">距离开考解锁</span>
-            <strong class="tabular" style="font-size:26px;color:var(--warn)">${days > 0 ? `${days} 天` : "<1 天"}</strong>
-            <span class="tabular" style="font-size:12px;color:var(--text-main)">剩余 ${esc(fmtCountdown(leftMs))}</span>
+            <span style="font-size:12px;color:var(--text-muted)">距离开考解锁（实时倒计时）</span>
+            <strong id="gateCdDays" class="tabular" style="font-size:26px;color:var(--warn)">${days > 0 ? `${days} 天` : "<1 天"}</strong>
+            <span id="gateCdLive" class="tabular" style="font-size:13px;font-weight:700;color:var(--text-main)">剩余 ${esc(fmtCountdown(leftMs))}</span>
             <span style="font-size:11.5px;color:var(--text-muted)">${esc(eff.date)} ${esc(eff.timeRange)}${eff.moved ? " · 已随计划改期同步" : " · 对齐当前复习计划"}</span>
           </div>
           <p class="card-sub" style="margin-top:12px;font-size:11.5px">若当日有事需调整考试时间，点下方「📅 改期/换时段」或在今日页顺延任务，解锁时间将自动同步更新。</p>
@@ -676,10 +687,30 @@ function openPaperGate(item, rerender, navigate) {
         <button type="button" class="btn soft" id="btnGateToResched">📅 改期 / 换时段</button>
       `,
       onMount(wrap, close) {
+        const daysEl = wrap.querySelector("#gateCdDays");
+        const liveEl = wrap.querySelector("#gateCdLive");
+        gateTick = setInterval(() => {
+          if (!wrap.isConnected) { clearInterval(gateTick); gateTick = null; return; }
+          const rem = eff.openAt - Date.now();
+          if (rem <= 0) {
+            clearInterval(gateTick);
+            gateTick = null;
+            close();
+            rerender();
+            openPaperGate(item, rerender, navigate);
+            return;
+          }
+          const d = Math.max(0, Math.floor(rem / 86400000));
+          if (daysEl) daysEl.textContent = d > 0 ? `${d} 天` : "<1 天";
+          if (liveEl) liveEl.textContent = `剩余 ${fmtCountdown(rem)}`;
+        }, 1000);
         wrap.querySelector("#btnGateToResched").addEventListener("click", () => {
           close();
           openReschedModal(item, rerender);
         });
+      },
+      onClose() {
+        if (gateTick) { clearInterval(gateTick); gateTick = null; }
       }
     });
     return;
@@ -712,6 +743,7 @@ function openPaperGate(item, rerender, navigate) {
         const u = lsGet(UNSEALED_KEY, {});
         u[origKey] = { unsealed: true, at: new Date().toISOString() };
         lsSet(UNSEALED_KEY, u);
+        store.save();
         close();
         rerender();
         if (startTimer) {
@@ -1014,6 +1046,13 @@ export function renderStandardExamsPage(host, navigate) {
         </div>
       </div>
 
+      ${stdState._focused ? `
+        <div id="stdFocusBanner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-strong);font-size:12.5px">
+          <span>🎯 已定位到指定考卷（<code>${esc(stdState.q)}</code>）</span>
+          <button type="button" id="btnStdShowAll" class="btn sm pri">显示全部 ${all.length} 场考卷</button>
+        </div>
+      ` : ""}
+
       <div id="stdExamList" class="task-list"></div>
     </div>
   `;
@@ -1097,11 +1136,27 @@ export function renderStandardExamsPage(host, navigate) {
     renderList();
   }));
   host.querySelector("#selStdStatus").addEventListener("change", e => { stdState.status = e.target.value; renderList(); });
-  host.querySelector("#inpStdSearch").addEventListener("input", e => { stdState.q = e.target.value; renderList(); });
-  host.querySelector("#btnStdReset").addEventListener("click", () => {
-    stdState = { sub: "all", stage: "all", status: "all", q: "" };
+  host.querySelector("#inpStdSearch").addEventListener("input", e => { stdState.q = e.target.value; stdState._focused = false; host.querySelector("#stdFocusBanner")?.remove(); renderList(); });
+  const resetStd = () => {
+    stdState = { sub: "all", stage: "all", status: "all", q: "", _focused: false };
     rerender();
-  });
+  };
+  host.querySelector("#btnStdReset").addEventListener("click", resetStd);
+  host.querySelector("#btnStdShowAll")?.addEventListener("click", resetStd);
+
+  // 到点自动刷新锁定状态（每 15 秒检查是否有考卷刚刚到达开考时间）
+  if (stdUnlockWatcher) { clearInterval(stdUnlockWatcher); stdUnlockWatcher = null; }
+  let lockedCount = all.filter(ex => ex.eff.openAt > Date.now()).length;
+  if (lockedCount > 0) {
+    stdUnlockWatcher = setInterval(() => {
+      if (!host.isConnected) { clearInterval(stdUnlockWatcher); stdUnlockWatcher = null; return; }
+      const nowLocked = all.filter(ex => ex.eff.openAt > Date.now()).length;
+      if (nowLocked !== lockedCount) {
+        lockedCount = nowLocked;
+        renderList();
+      }
+    }, 15000);
+  }
 }
 
 export function renderExtExamsPage(host, navigate) {
@@ -1177,6 +1232,13 @@ export function renderExtExamsPage(host, navigate) {
           <button type="button" id="btnExtReset" class="btn sm ghost hidden">重置筛选</button>
         </div>
       </div>
+
+      ${extState._focused ? `
+        <div id="extFocusBanner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-strong);font-size:12.5px">
+          <span>🎯 已定位到指定拓展考卷（<code>${esc(extState.q)}</code>）</span>
+          <button type="button" id="btnExtShowAll" class="btn sm pri">显示全部 ${extList.length} 套考卷</button>
+        </div>
+      ` : ""}
 
       <div id="extExamList" class="task-list"></div>
     </div>
@@ -1260,9 +1322,11 @@ export function renderExtExamsPage(host, navigate) {
     renderList();
   }));
   host.querySelector("#selExtStatus").addEventListener("change", e => { extState.status = e.target.value; renderList(); });
-  host.querySelector("#inpExtSearch").addEventListener("input", e => { extState.q = e.target.value; renderList(); });
-  host.querySelector("#btnExtReset").addEventListener("click", () => {
-    extState = { sub: "all", cat: "all", status: "all", q: "" };
+  host.querySelector("#inpExtSearch").addEventListener("input", e => { extState.q = e.target.value; extState._focused = false; host.querySelector("#extFocusBanner")?.remove(); renderList(); });
+  const resetExt = () => {
+    extState = { sub: "all", cat: "all", status: "all", q: "", _focused: false };
     rerender();
-  });
+  };
+  host.querySelector("#btnExtReset").addEventListener("click", resetExt);
+  host.querySelector("#btnExtShowAll")?.addEventListener("click", resetExt);
 }

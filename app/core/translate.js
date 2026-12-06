@@ -20,7 +20,7 @@ export async function manualTranslate(text) {
   // 2. 整句或词库外词汇：仅在用户主动点击「翻译」时请求在线翻译
   try {
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=en|zh-CN`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const j = await res.json();
     const translated = j?.responseData?.translatedText;

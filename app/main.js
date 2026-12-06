@@ -1,7 +1,7 @@
 import { APP_BUILD_TAG, RELEASE_ID } from "./core/version.js";
 /* 28考研全周期打卡 · 主入口与路由调度器 */
 import { daysUntil, downloadText, esc, EXAM_DATE, todayIso } from "./core/utils.js";
-import { computeOverviewStats, getEffectiveTasks, lsGet, lsSet, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
+import { computeOverviewStats, getEffectiveTasks, lsGet, lsSet, RETEST_STATE_KEY, SCHEDULE_DAYS, store, THEME_KEY } from "./core/storage.js";
 import { openModal, showToast } from "./core/modal.js";
 import { openAutoGradeModal } from "./core/auto-grade.js";
 import { exportLocalBackup, initAutoSync, openImportBackupModal, openImportPlanModal, openSyncModal } from "./core/sync.js";
@@ -13,11 +13,11 @@ import { closePracticeMedia, listAllPracticeItems, openPracticeItem, renderPract
 import { renderVocabPage } from "./pages/vocab.js";
 import { renderResourcesPage } from "./pages/resources.js";
 import { renderSubjectPage } from "./pages/subjects.js";
-import { focusExamRoute, renderExtExamsPage, renderStandardExamsPage } from "./pages/exams.js";
+import { clearExamFocus, focusExamRoute, renderExtExamsPage, renderStandardExamsPage } from "./pages/exams.js";
 import { renderTimerPage } from "./pages/timer.js";
 import { renderCalendarPage } from "./pages/calendar.js";
 import { isRetestLocked, openRetestLockedModal, renderRetestPage } from "./pages/retest.js";
-import { renderNotesPage } from "./pages/notes.js";
+import { flushPendingNoteSave, renderNotesPage } from "./pages/notes.js";
 import { renderPlotterPage } from "./pages/plotter.js";
 
 let currentMode = "checkin"; // checkin | plotter | notes
@@ -74,6 +74,17 @@ async function refreshBadges() {
   const list = await listAllPracticeItems();
   const pb = document.getElementById("badgePracticeCnt");
   if (pb) pb.textContent = String(list.length);
+
+  const rb = document.getElementById("badgeRetest");
+  if (rb) {
+    if (isRetestLocked()) {
+      rb.textContent = "初试后";
+    } else {
+      const rst = lsGet(RETEST_STATE_KEY, { chapters: {} });
+      const doneCh = Object.values(rst.chapters || {}).filter(Boolean).length;
+      rb.textContent = `${doneCh}/18`;
+    }
+  }
 }
 store.subscribe(() => refreshBadges());
 
@@ -116,14 +127,16 @@ async function renderView(mainView) {
   refreshBadges();
 }
 
-export function navigate(route) {
+export function navigate(route, opts = {}) {
   if (route === "retest" && isRetestLocked()) {
     sidebar.classList.remove("is-open");
     sidebarBackdrop.classList.add("hidden");
     openRetestLockedModal();
     return;
   }
+  flushPendingNoteSave();
   closePracticeMedia();
+  if (!opts.keepExamFocus) clearExamFocus(route);
   currentMode = "checkin";
   currentRoute = route;
   document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === "checkin"));
@@ -134,6 +147,7 @@ export function navigate(route) {
 }
 
 function setMode(mode) {
+  flushPendingNoteSave();
   closePracticeMedia();
   currentMode = mode;
   document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("is-active", b.dataset.mode === mode));
@@ -143,7 +157,11 @@ function setMode(mode) {
 // 顶栏模式与导航事件
 document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 document.querySelectorAll("[data-route]").forEach(b => b.addEventListener("click", () => navigate(b.dataset.route)));
-document.getElementById("btnBrandHome").addEventListener("click", () => navigate("today"));
+const brandHome = document.getElementById("btnBrandHome");
+brandHome.addEventListener("click", () => navigate("today"));
+brandHome.addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("today"); }
+});
 document.getElementById("miniTimerPill").addEventListener("click", () => navigate("timer"));
 document.getElementById("btnThemeToggle").addEventListener("click", () => applyTheme(!document.documentElement.classList.contains("dark")));
 
@@ -246,14 +264,14 @@ function openGlobalSearch() {
         for (const meta of Object.values(window.__EXAM_VAULT_META__ || {})) {
           if (!String(meta.key).startsWith("ext-")) continue;
           if (`${meta.code} ${meta.title} ${meta.examYear || ""}`.toLowerCase().includes(q)) {
-            hits.push({ tag: "考卷拓展库", title: meta.title, fn: () => navigate(focusExamRoute(meta.key)) });
+            hits.push({ tag: "考卷拓展库", title: meta.title, fn: () => navigate(focusExamRoute(meta.key), { keepExamFocus: true }) });
           }
         }
         for (const d of SCHEDULE_DAYS) {
           for (const t of d.tasks) {
             if ((t.title + t.detail).toLowerCase().includes(q)) {
               if (t.is_exam) {
-                hits.push({ tag: "排期考卷", title: t.title, fn: () => navigate(focusExamRoute(t.vault_orig_key || `${d.date}__${t.id}`)) });
+                hits.push({ tag: "排期考卷", title: t.title, fn: () => navigate(focusExamRoute(t.vault_orig_key || `${d.date}__${t.id}`), { keepExamFocus: true }) });
               } else {
                 hits.push({ tag: d.date, title: t.title, fn: () => { store.setDate(d.date); navigate("today"); } });
               }
@@ -324,6 +342,18 @@ setInterval(() => {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=" + RELEASE_ID).catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || swReloading) return;
+      swReloading = true;
+      showToast("✨ 检测到新版本，正在自动更新页面…", 1800);
+      setTimeout(() => window.location.reload(), 600);
+    });
+    navigator.serviceWorker.register("./sw.js?v=" + RELEASE_ID).then(reg => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }

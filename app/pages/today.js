@@ -160,9 +160,9 @@ export async function renderTodayPage(host, navigate) {
     <div class="card tone-amber" style="padding:14px 18px">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button id="btnPrevDay" class="icon-btn" type="button" aria-label="前一天">‹</button>
+          <button id="btnPrevDay" class="icon-btn" type="button" aria-label="前一天" ${date <= (SCHEDULE_DAYS[0]?.date || "") ? "disabled" : ""}>‹</button>
           <input id="inpDateJump" type="date" class="input tabular" value="${date}" min="${SCHEDULE_DAYS[0]?.date}" max="${SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1]?.date}" />
-          <button id="btnNextDay" class="icon-btn" type="button" aria-label="后一天">›</button>
+          <button id="btnNextDay" class="icon-btn" type="button" aria-label="后一天" ${date >= (SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1]?.date || "") ? "disabled" : ""}>›</button>
           <button id="btnJumpToday" class="btn sm soft" type="button">回到今天</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -442,7 +442,7 @@ export async function renderTodayPage(host, navigate) {
     const task = tasks.find(entry => entry.id === button.dataset.guideTask);
     if (task) openDailyStudyGuide(date, task);
   }));
-  host.querySelectorAll("[data-go-exam]").forEach(b => b.addEventListener("click", () => navigate(focusExamRoute(b.dataset.goExam))));
+  host.querySelectorAll("[data-go-exam]").forEach(b => b.addEventListener("click", () => navigate(focusExamRoute(b.dataset.goExam), { keepExamFocus: true })));
   host.querySelectorAll("[data-go-route]").forEach(b => b.addEventListener("click", () => navigate(b.dataset.goRoute)));
   host.querySelectorAll("[data-go-vocab]").forEach(b => b.addEventListener("click", () => {
     openDailyVocabSession();

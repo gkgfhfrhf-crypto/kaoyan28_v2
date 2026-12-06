@@ -2,7 +2,7 @@
 import { mountDialog } from "../core/modal.js";
 import { ensureKnowledgeData, ensureVocabData } from "../core/data-loader.js";
 import { KNOWLEDGE_TREES } from "../core/knowledge-trees.js";
-import { lsGet, lsSet, TREE_MASTERY_KEY } from "../core/storage.js";
+import { lsGet, lsSet, store, TREE_MASTERY_KEY } from "../core/storage.js";
 import { esc, formatMath, formatMathInline, SUBJECT_META } from "../core/utils.js";
 
 const MASTERY_LEVELS = [
@@ -113,6 +113,7 @@ function openKnowledgeTreePopup(node, subId, kb, onMasteryUpdated) {
       const m = lsGet(TREE_MASTERY_KEY, {});
       m[node.id] = Number(btn.dataset.popLv);
       lsSet(TREE_MASTERY_KEY, m);
+      store.save();
       renderMasteryBar();
       if (typeof onMasteryUpdated === "function") onMasteryUpdated();
     }));

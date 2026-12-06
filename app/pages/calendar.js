@@ -155,13 +155,23 @@ export function renderCalendarPage(host, navigate) {
     const ctx = host.querySelector("#v2ScoreChart")?.getContext("2d");
     if (ctx) {
       if (scoreChart) scoreChart.destroy();
+      const isDark = document.documentElement.classList.contains("dark");
+      const tickClr = isDark ? "#cbd5e1" : "#475569";
+      const gridClr = isDark ? "rgba(148,163,184,0.18)" : "rgba(148,163,184,0.22)";
       scoreChart = new window.Chart(ctx, {
         type: "line",
         data: {
           labels: scorePoints.map(p => `${p.date.slice(5)} (${p.sub})`),
-          datasets: [{ label: "卷面得分", data: scorePoints.map(p => p.score), borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.12)", tension: 0.25, fill: true }]
+          datasets: [{ label: "卷面得分", data: scorePoints.map(p => p.score), borderColor: isDark ? "#38bdf8" : "#0284c7", backgroundColor: isDark ? "rgba(56,189,248,0.16)" : "rgba(2,132,199,0.12)", tension: 0.25, fill: true }]
         },
-        options: { responsive: true, plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickClr }, grid: { color: gridClr } },
+            y: { ticks: { color: tickClr }, grid: { color: gridClr } }
+          }
+        }
       });
     }
   }
