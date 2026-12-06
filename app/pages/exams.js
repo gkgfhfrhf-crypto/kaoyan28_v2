@@ -1,4 +1,5 @@
 /* 28考研全周期打卡 · 双考卷独立页面（120场标准考卷 + 61套拓展库，原卷/答案双锁 + 每日任务双向实时联动） */
+import { bindGradeResultActions, gradeResultActions } from "../core/auto-grade.js";
 import { ensureVaultSealed } from "../core/data-loader.js";
 import { lsGet, lsSet, RESCHED_KEY, SCHEDULE_DAYS, store, UNSEALED_KEY } from "../core/storage.js";
 import { openModal, openPdfReader, showToast } from "../core/modal.js";
@@ -808,6 +809,7 @@ function openScoreAndAiModal(item, rerender) {
   const { recordDate, record, legacyDate } = getExamResult(item);
   const cur = record || {};
   let aiReport = cur.aiReport || "";
+  let scoring = false;
   const aiCfg = lsGet("kaoyan28_ai_cfg_v37", { apiUrl: "", apiKey: "", model: "gpt-4o-mini" });
 
   openModal({
@@ -846,11 +848,21 @@ function openScoreAndAiModal(item, rerender) {
             </div>
           </details>
           <pre id="aiReportBox" style="white-space:pre-wrap;font-size:12.5px;margin:8px 0 0">${esc(cur.aiReport || "")}</pre>
+          ${gradeResultActions}
         </div>
       </div>
     `,
     footerHtml: `<button type="button" class="btn" data-close-modal>取消</button><button type="button" class="btn pri" id="btnSaveExamScore">保存交卷与成绩</button>`,
     onMount(wrap, close) {
+      const scoreInput = wrap.querySelector("#inpExamScore");
+      const gradeButton = wrap.querySelector("#btnRunAiGrade");
+      const refreshActions = bindGradeResultActions(wrap, () => {
+        const value = scoreInput.valueAsNumber;
+        const score = Number.isFinite(value) && value >= 0 && value <= maxScore ? value : null;
+        if (scoring || (score == null && !aiReport.trim())) return null;
+        return { title, subject: sub, date, score, maxScore, report: aiReport, note: wrap.querySelector("#inpExamNote").value };
+      });
+      scoreInput.addEventListener("input", refreshActions);
       wrap.querySelector("#inpAiPhotos").addEventListener("change", e => {
         if ((e.target.files || []).length > 0) {
           wrap.querySelector("#chkExamHasSheet").checked = true;
@@ -885,7 +897,7 @@ function openScoreAndAiModal(item, rerender) {
         rerender();
       });
 
-      wrap.querySelector("#btnRunAiGrade").addEventListener("click", async () => {
+      gradeButton.addEventListener("click", async () => {
         const apiUrl = wrap.querySelector("#inpAiUrl").value.trim();
         const apiKey = wrap.querySelector("#inpAiKey").value.trim();
         const model = wrap.querySelector("#inpAiModel").value.trim() || "gpt-4o-mini";
@@ -893,6 +905,9 @@ function openScoreAndAiModal(item, rerender) {
         if (!apiUrl || !apiKey) return showToast("请先展开并填写 AI 接口地址与 API Key");
 
         const repBox = wrap.querySelector("#aiReportBox");
+        scoring = true;
+        gradeButton.disabled = true;
+        refreshActions();
         repBox.textContent = "正在调用 AI 批改…";
         try {
           const files = Array.from(wrap.querySelector("#inpAiPhotos").files || []);
@@ -909,7 +924,8 @@ function openScoreAndAiModal(item, rerender) {
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const j = await res.json();
-          const txt = j.choices?.[0]?.message?.content || "未返回内容";
+          const txt = j.choices?.[0]?.message?.content;
+          if (typeof txt !== "string" || !txt.trim()) throw new Error("未返回批改内容");
           aiReport = txt;
           repBox.textContent = txt;
           const m = txt.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
@@ -917,7 +933,11 @@ function openScoreAndAiModal(item, rerender) {
           if (files.length > 0) wrap.querySelector("#chkExamHasSheet").checked = true;
           showToast("AI 批改完成，请点「保存交卷与成绩」解锁答案");
         } catch (e) {
-          repBox.textContent = "批改失败：" + e.message;
+          repBox.textContent = ["批改失败：" + e.message, aiReport].filter(Boolean).join("\n\n");
+        } finally {
+          scoring = false;
+          gradeButton.disabled = false;
+          refreshActions();
         }
       });
     }

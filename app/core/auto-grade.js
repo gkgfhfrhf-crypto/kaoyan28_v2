@@ -1,7 +1,7 @@
 /* 28考研全周期打卡 · 万能自动打分引擎（支持任意内容：拍照 / 文字作答 / PDF手写合图 + 历史记录） */
 import { lsGet, lsSet } from "./storage.js";
 import { openModal, showToast } from "./modal.js";
-import { esc, SUBJECT_META, uid } from "./utils.js";
+import { downloadText, esc, SUBJECT_META, uid } from "./utils.js";
 
 const AI_CFG_KEY = "kaoyan28_ai_cfg_v37";
 const HISTORY_KEY = "kaoyan28_autograde_history_v2";
@@ -22,6 +22,57 @@ function saveGradeRecord(rec) {
   lsSet(HISTORY_KEY, list.slice(0, 100));
 }
 
+export const gradeResultActions = `<div class="row hidden" data-grade-result-actions style="flex-wrap:wrap;margin-top:10px">
+  <button type="button" class="btn sm soft" data-copy-grade-result>复制结果</button>
+  <button type="button" class="btn sm" data-export-grade-result>导出 TXT</button>
+</div>`;
+
+export function bindGradeResultActions(wrap, getResult) {
+  const actions = wrap.querySelector("[data-grade-result-actions]");
+  const format = result => {
+    const score = result.score != null ? `${result.score} / ${result.maxScore} 分` : "仅点评";
+    return [
+      result.title,
+      `科目：${SUBJECT_META[result.subject]?.name || "综合通用"}`,
+      `得分：${score}`,
+      result.date ? `日期：${result.date}` : "",
+      result.report,
+      result.note ? `复盘备注：${result.note}` : ""
+    ].filter(Boolean).join("\n\n");
+  };
+  actions.querySelector("[data-copy-grade-result]").addEventListener("click", async () => {
+    const result = getResult();
+    if (!result) return;
+    const text = format(result);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("已复制打分结果");
+    } catch {
+      if (!wrap.isConnected) return;
+      openModal({
+        title: "复制打分结果",
+        bodyHtml: `<p class="card-sub">剪贴板不可用，请复制下方已选中的文字。</p>
+          <textarea class="textarea" rows="10" readonly aria-label="打分结果">${esc(text)}</textarea>`,
+        onMount(dialog) {
+          const textarea = dialog.querySelector("textarea");
+          textarea.focus();
+          textarea.select();
+        }
+      });
+    }
+  });
+  actions.querySelector("[data-export-grade-result]").addEventListener("click", () => {
+    const result = getResult();
+    if (!result) return;
+    const title = String(result.title || "打分结果").replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_").trim().replace(/[. ]+$/g, "").slice(0, 60);
+    downloadText(`打分结果-${title || "未命名"}${result.date ? "-" + result.date : ""}.txt`, "\uFEFF" + format(result), "text/plain;charset=utf-8");
+    showToast("已导出打分结果");
+  });
+  const refresh = () => actions.classList.toggle("hidden", !getResult());
+  refresh();
+  return refresh;
+}
+
 export function openAutoGradeModal({
   title = "任意内容自动打分",
   subject = "general",
@@ -36,6 +87,7 @@ export function openAutoGradeModal({
   let images = Array.isArray(presetImages) ? presetImages.slice() : [];
   let curSub = SUBJECT_META[subject] ? subject : "general";
   let curMax = Number(maxScore) || 100;
+  let currentResult = null;
 
   openModal({
     title: `✨ 万能自动打分 · ${title}`,
@@ -93,16 +145,20 @@ export function openAutoGradeModal({
             <span id="agScoreBadge" class="badge ok tabular" style="font-size:15px;padding:4px 12px">-- / ${curMax}</span>
           </div>
           <pre id="agReportPre" style="white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.65;margin:0"></pre>
+          ${gradeResultActions}
         </div>
 
         ${history.length ? `
           <details>
             <summary class="card-sub" style="cursor:pointer;font-weight:600">🕘 历史自动打分记录（最近 ${Math.min(history.length, 10)} 条）</summary>
             <div class="task-list" style="margin-top:8px;max-height:180px;overflow-y:auto">
-              ${history.slice(0, 10).map(h => `
+              ${history.slice(0, 10).map((h, index) => `
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;background:var(--bg-subtle);font-size:12px">
                   <span><strong>${esc(h.title)}</strong> · ${esc(SUBJECT_META[h.subject]?.short || "通用")}</span>
-                  <span class="badge ok tabular">${h.score != null ? `${h.score}/${h.maxScore}` : "已点评"}</span>
+                  <div class="row" style="flex-wrap:wrap">
+                    <span class="badge ok tabular">${h.score != null ? `${h.score}/${h.maxScore}` : "已点评"}</span>
+                    <button type="button" class="btn sm" data-grade-history="${index}">查看结果</button>
+                  </div>
                 </div>
               `).join("")}
             </div>
@@ -115,6 +171,25 @@ export function openAutoGradeModal({
       <button type="button" class="btn pri" id="btnStartAutoGrade">✨ 开始自动打分</button>
     `,
     onMount(wrap) {
+      const resultCard = wrap.querySelector("#agResultCard");
+      const report = wrap.querySelector("#agReportPre");
+      const badge = wrap.querySelector("#agScoreBadge");
+      const startButton = wrap.querySelector("#btnStartAutoGrade");
+      const refreshActions = bindGradeResultActions(wrap, () => currentResult);
+      const showResult = record => {
+        currentResult = { ...record, date: record.createdAt?.slice(0, 10) };
+        resultCard.classList.remove("hidden");
+        report.textContent = record.report || "";
+        badge.textContent = record.score != null ? `${record.score} / ${record.maxScore} 分` : "已完成点评";
+        refreshActions();
+      };
+      wrap.querySelectorAll("[data-grade-history]").forEach(button => {
+        button.addEventListener("click", () => {
+          if (startButton.disabled) return;
+          showResult(history[Number(button.dataset.gradeHistory)]);
+          resultCard.scrollIntoView({ block: "nearest" });
+        });
+      });
       const imgList = wrap.querySelector("#agImgList");
       const renderImgs = () => {
         imgList.innerHTML = images.length ? images.map((im, idx) => `
@@ -146,7 +221,7 @@ export function openAutoGradeModal({
         renderImgs();
       });
 
-      wrap.querySelector("#btnStartAutoGrade").addEventListener("click", async () => {
+      startButton.addEventListener("click", async () => {
         const apiUrl = wrap.querySelector("#inpAgUrl").value.trim();
         const apiKey = wrap.querySelector("#inpAgKey").value.trim();
         const model = wrap.querySelector("#inpAgModel").value.trim() || "gpt-4o-mini";
@@ -159,15 +234,16 @@ export function openAutoGradeModal({
         if (!images.length && !userText) return showToast("请先添加作答图片或输入文字作答");
         if (!apiUrl || !apiKey) return showToast("请填写 AI 接口地址与 API Key");
 
-        const resCard = wrap.querySelector("#agResultCard");
-        const pre = wrap.querySelector("#agReportPre");
-        const badge = wrap.querySelector("#agScoreBadge");
-        resCard.classList.remove("hidden");
+        const resultSubject = curSub;
+        startButton.disabled = true;
+        currentResult = null;
+        refreshActions();
+        resultCard.classList.remove("hidden");
         badge.textContent = "评分中…";
-        pre.textContent = "正在由 AI 按 28 考研标准逐项阅卷打分，请稍候…";
+        report.textContent = "正在由 AI 按 28 考研标准逐项阅卷打分，请稍候…";
 
         try {
-          const subName = SUBJECT_META[curSub]?.name || "综合考研";
+          const subName = SUBJECT_META[resultSubject]?.name || "综合考研";
           const prompt = [
             `你是一位严格的 2028 考研阅卷老师（科目：${subName}，满分：${maxVal} 分）。`,
             refText ? `题目/内容背景：${refText}` : "",
@@ -188,29 +264,30 @@ export function openAutoGradeModal({
           });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const data = await resp.json();
-          const report = data.choices?.[0]?.message?.content || "未收到打分内容";
-          pre.textContent = report;
-
-          const m = report.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
+          const feedback = data.choices?.[0]?.message?.content;
+          if (typeof feedback !== "string" || !feedback.trim()) throw new Error("未收到打分内容");
+          const m = feedback.match(/总分[：:]\s*(\d+(?:\.\d+)?)/);
           const score = m ? Number(m[1]) : null;
-          badge.textContent = score != null ? `${score} / ${maxVal} 分` : "已完成点评";
 
           const rec = {
             id: uid("ag"),
             refId,
             title: refText || title,
-            subject: curSub,
+            subject: resultSubject,
             score,
             maxScore: maxVal,
-            report,
+            report: feedback,
             createdAt: new Date().toISOString()
           };
           saveGradeRecord(rec);
+          showResult(rec);
           if (typeof onScored === "function") onScored(rec);
           showToast(score != null ? `自动打分完成：${score} / ${maxVal} 分` : "自动点评完成并已存档");
         } catch (err) {
           badge.textContent = "评分失败";
-          pre.textContent = "自动打分失败：" + err.message + "\n请检查 API 地址、Key 或模型名是否正确。";
+          report.textContent = "自动打分失败：" + err.message + "\n请检查 API 地址、Key 或模型名是否正确。";
+        } finally {
+          startButton.disabled = false;
         }
       });
     }

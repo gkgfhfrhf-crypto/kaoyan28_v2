@@ -1,7 +1,7 @@
 /* Offline application shell. Study resources cache only when opened. */
-/* sw-release: 1.0-cet-5 */
+/* sw-release: 1.0-cet-6 */
 importScripts("./app/core/cache-version.js");
-const APP_CACHE = "kaoyan28-app-1.0-cet-5";
+const APP_CACHE = "kaoyan28-app-1.0-cet-6";
 const STATIC_CACHE = "kaoyan28-assets-" + self.KAOYAN_CACHE_VERSION;
 
 const SHELL = [

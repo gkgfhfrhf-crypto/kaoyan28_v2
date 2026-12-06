@@ -417,21 +417,25 @@ export function mountGlobalParticles() {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const want = W < 640 ? 120 : 230;
+    const want = W < 640 ? 140 : 260;
     while (pts.length < want) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 0.04 + Math.random() * 0.2;
       const soft = Math.random() > 0.76;
+      const spark = !soft && Math.random() < 0.11;
+      const x = Math.random();
+      const edge = W < 640 ? 18 : 28;
       pts.push({
-        x: Math.random() * W, y: Math.random() * H,
+        x: spark && Math.random() < 0.55 ? (x < 0.5 ? x * 2 * edge : W - (1 - x) * 2 * edge) : x * W, y: Math.random() * H,
         vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        r: soft ? (1.4 + Math.random() * 1.3) : (0.5 + Math.random() * 1.05),
+        r: soft ? (2.3 + Math.random() * 1.7) : spark ? (1.5 + Math.random() * 0.8) : (0.95 + Math.random() * 1.35),
         ph: Math.random() * Math.PI * 2,
         fadeSpd: 0.28 + Math.random() * 0.85,
         sway: 0.22 + Math.random() * 0.65,
         swayAmp: 0.05 + Math.random() * 0.14,
         tone: Math.random(),
-        soft
+        soft,
+        spark
       });
     }
     if (pts.length > want) pts.length = want;
@@ -457,8 +461,8 @@ export function mountGlobalParticles() {
       const cx = W * 0.54, cy = H * 0.34;
       const rad = Math.min(W, H) * 0.62;
       const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      halo.addColorStop(0, `${pal.halo}${dark ? "0.14)" : "0.09)"}`);
-      halo.addColorStop(0.5, `${pal.glow}${dark ? "0.06)" : "0.035)"}`);
+      halo.addColorStop(0, `${pal.halo}${dark ? "0.23)" : "0.16)"}`);
+      halo.addColorStop(0.5, `${pal.glow}${dark ? "0.10)" : "0.065)"}`);
       halo.addColorStop(1, "rgba(0,0,0,0)");
       ctx.globalAlpha = 1;
       ctx.fillStyle = halo;
@@ -474,13 +478,12 @@ export function mountGlobalParticles() {
         if (p.y > H + 10) p.y = -10;
 
         const wave = 0.5 + 0.5 * Math.sin(t * p.fadeSpd + p.ph);
-        const fade = Math.pow(wave, 1.85);
-        if (fade < 0.02) continue;
+        const fade = 0.32 + 0.68 * Math.pow(wave, 1.2);
 
         if (p.soft) {
-          const gr = p.r * 2.5;
+          const gr = p.r * 2.7;
           const dg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
-          const aSoft = (dark ? 0.38 : 0.28) * fade;
+          const aSoft = (dark ? 0.66 : 0.58) * fade;
           dg.addColorStop(0, `${pal.halo}${aSoft.toFixed(3)})`);
           dg.addColorStop(1, "rgba(0,0,0,0)");
           ctx.globalAlpha = 1;
@@ -489,8 +492,16 @@ export function mountGlobalParticles() {
           ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.globalAlpha = (dark ? 0.62 : 0.44) * fade;
-          ctx.fillStyle = p.tone < 0.34 ? cols[0] : (p.tone < 0.70 ? cols[1] : cols[2]);
+          const color = p.tone < 0.34 ? cols[0] : (p.tone < 0.70 ? cols[1] : cols[2]);
+          if (p.spark) {
+            const flare = p.r * 2.8;
+            ctx.globalAlpha = 0.44 * fade;
+            ctx.fillStyle = color;
+            ctx.fillRect(p.x - flare, p.y - 0.45, flare * 2, 0.9);
+            ctx.fillRect(p.x - 0.45, p.y - flare, 0.9, flare * 2);
+          }
+          ctx.globalAlpha = (p.spark ? 1 : dark ? 0.96 : 0.90) * fade;
+          ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();

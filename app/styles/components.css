@@ -1,11 +1,16 @@
 /* 28考研全周期打卡 (v1.0.0) · 统一组件、分模块差异化柔彩卡片、竖排词卡与 PDF 批注播放器样式 */
 .card {
   background: var(--tone-bg, var(--bg-surface-glass));
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--tone-bg, var(--bg-surface-glass)) var(--card-surface-opacity, 100%), transparent);
+  backdrop-filter: blur(var(--card-surface-blur, 10px));
   border: 1.5px solid var(--tone-bd, var(--border));
   border-radius: var(--radius-lg);
   padding: 16px 18px;
   box-shadow: var(--shadow-sm);
+}
+html:not(.particles-off) .workspace {
+  --card-surface-opacity: 88%;
+  --card-surface-blur: 2px;
 }
 .card .card-title { color: var(--tone-tt, var(--text-strong)); }
 .card .kpi-card {
